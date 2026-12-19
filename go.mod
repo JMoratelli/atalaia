@@ -1,7 +1,7 @@
 module acessos-go
 
 // A versão aqui tem de caber no Go que o manifesto do Flatpak declara
-// como fonte (go-sdk, hoje 1.27.3; ver flatpak/org.jj.Acessos.yml),
+// como fonte (go-sdk, hoje 1.27.5; ver flatpak/org.jj.Acessos.yml),
 // porque o build roda OFFLINE com GOTOOLCHAIN=local: pedir versão maior
 // faria o Go tentar baixar o toolchain e falhar sem rede.
 go 1.26.0
