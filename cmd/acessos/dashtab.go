@@ -17,6 +17,7 @@ import (
 	"gio.tools/icons"
 	"gioui.org/font"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -88,17 +89,19 @@ type dashTab struct {
 	filtro        widget.Editor
 	filtroLateral widget.Editor
 	ultimoTermo   string
-	lista         widget.List
-	expandir      map[string]bool
-	cliques       map[string]*widget.Clickable
-	btnRecolher   widget.Clickable
-	btnExpandir   widget.Clickable
-	btnNova       widget.Clickable
-	btnMassa      widget.Clickable
-	btnLimparSel  widget.Clickable
-	btnExcluirSel widget.Clickable
-	btnSobre      widget.Clickable
-	btnRecarregar widget.Clickable
+	// o X que limpa cada campo (só aparece com texto)
+	limparFiltro, limparLateral widget.Clickable
+	lista                       widget.List
+	expandir                    map[string]bool
+	cliques                     map[string]*widget.Clickable
+	btnRecolher                 widget.Clickable
+	btnExpandir                 widget.Clickable
+	btnNova                     widget.Clickable
+	btnMassa                    widget.Clickable
+	btnLimparSel                widget.Clickable
+	btnExcluirSel               widget.Clickable
+	btnSobre                    widget.Clickable
+	btnRecarregar               widget.Clickable
 
 	// seleção para execução em massa. A chave é grupo|nome, a mesma dos
 	// Clickables — o card é identificado pelo par, porque nome se repete
@@ -794,7 +797,48 @@ func (d *dashTab) linhaBusca(gtx layout.Context, ed *widget.Editor, naLateral bo
 			}
 			return es.Layout(gtx)
 		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return d.botaoLimparBusca(gtx, ed, naLateral)
+		}),
 	)
+}
+
+// botaoLimparBusca é o X no fim do campo de filtro: aparece só quando há
+// texto, limpa o campo e devolve o foco a ele, para digitar outro termo
+// em seguida. Limpar um dos dois campos limpa o outro também, pelo
+// espelhamento de sincronizarBusca. Não é ação destrutiva (o filtro não
+// guarda nada), então nada de vermelho: neutro, com véu no hover.
+func (d *dashTab) botaoLimparBusca(gtx layout.Context, ed *widget.Editor, naLateral bool) layout.Dimensions {
+	btn := &d.limparFiltro
+	if naLateral {
+		btn = &d.limparLateral
+	}
+	if btn.Clicked(gtx) {
+		ed.SetText("")
+		gtx.Execute(key.FocusCmd{Tag: ed})
+	}
+	if ed.Len() == 0 {
+		return layout.Dimensions{}
+	}
+	return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return btn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			lado := gtx.Dp(22)
+			gtx.Constraints.Min = image.Pt(lado, lado)
+			gtx.Constraints.Max = gtx.Constraints.Min
+			pointer.CursorPointer.Add(gtx.Ops)
+			cor := tema.Fraco
+			if naLateral {
+				cor = tema.TopoSec
+			}
+			if btn.Hovered() {
+				cor = tema.Texto
+				superficie(gtx, gtx.Constraints.Min, tinta(tema.Texto, 0.08), transparente, 6)
+			}
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return icone(gtx, iconeFechar, cor, 15)
+			})
+		})
+	})
 }
 
 // barraStatus é a faixa de baixo da janela, na moldura, quando o Painel
