@@ -1850,6 +1850,7 @@ func (d *wlDisplay) dispatch() error {
 	dispFd := &pollfds[0]
 	if ret, err := C.wl_display_flush(d.disp); ret < 0 {
 		if err != syscall.EAGAIN {
+			C.wl_display_cancel_read(d.disp)
 			return fmt.Errorf("wayland: wl_display_flush failed: %v", err)
 		}
 		// EAGAIN means the output buffer was full. Poll for
@@ -2145,9 +2146,13 @@ func gio_onDataSourceTarget(data unsafe.Pointer, source *C.struct_wl_data_source
 func gio_onDataSourceSend(data unsafe.Pointer, source *C.struct_wl_data_source, mime *C.char, fd C.int32_t) {
 	s := callbackLoad(data).(*wlSeat)
 	content := s.content
+	// upstream 140e82ce98: syscall.Write grava só o que cabe no pipe de
+	// uma vez e o resto do clipboard se perdia; os.File.Write insiste até
+	// o fim.
+	f := os.NewFile(uintptr(fd), "clipboard")
 	go func() {
-		defer syscall.Close(int(fd))
-		syscall.Write(int(fd), content)
+		defer f.Close()
+		f.Write(content)
 	}()
 }
 

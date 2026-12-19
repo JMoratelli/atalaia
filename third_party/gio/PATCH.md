@@ -388,3 +388,23 @@ Um patch trazido do upstream (2026-11-07), sem tag ainda:
   app no Linux, ´ e ~ só saíam digitando muito rápido. No próximo rebase,
   se a versão nova já tiver o commit, este item sai daqui.
 
+
+Mais três do upstream (2026-12-19), sem tag ainda; no próximo rebase,
+saem daqui os que a versão nova já trouxer:
+
+- **`1ee768201e`** ("app: don't deliver events after DestroyEvent"), em
+  `app/os.go`, como veio: depois do `DestroyEvent` o `FlushEvents`
+  esvazia o `invalidates` pendente. Uma janela invalidada por outra
+  goroutine bem na hora de fechar deixava a thread dela esperando para
+  sempre — é o caso da janela destacada da sessão, invalidada pela
+  goroutine da conexão.
+- **`140e82ce98`** ("[Wayland] write all clipboard data to the receiving
+  pipe"), à mão em `gio_onDataSourceSend` (`app/os_wayland.go`): o
+  `syscall.Write` grava só o que cabe no pipe de uma vez e um clipboard
+  grande chegava cortado; `os.File.Write` insiste até o fim. Não aplicou
+  como veio porque o upstream já tem ali o aviso de senha para o
+  gerenciador de clipboard (`20998f2d0b`, `WriteCmd.Sensitive`), que
+  este fork não trouxe.
+- **`e415f05335`** ("[Wayland] add missing wl_display_cancel_read"),
+  como veio: no erro do `wl_display_flush` o `dispatch` saía sem cancelar
+  a leitura preparada.
