@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/font"
@@ -487,6 +488,9 @@ type trechoMalha struct {
 	// opacidade max(0,08; (x/L − 0,15)/0,7).
 	cartao bool
 	acesas []celulaAcesa
+	// celulas: onde a onda pode passar (as células desenhadas da malha),
+	// refeitas junto com as formas
+	celulas []celulaOnda
 
 	ops    op.Ops
 	call   op.CallOp
@@ -542,9 +546,11 @@ func (m *trechoMalha) desenharEm(gtx layout.Context, w, h int, pos image.Point) 
 	}
 	defer op.Offset(pos).Push(gtx.Ops).Pop()
 	m.call.Add(gtx.Ops)
+	m.desenharOnda(gtx)
 }
 
 func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
+	m.celulas = m.celulas[:0]
 	R := malhaRaio * pxDp
 	dx, dy := 1.5*R, float32(math.Sqrt(3))*R
 	w, h := float32(tam.X), float32(tam.Y)
@@ -633,6 +639,7 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			if a <= 0.02 {
 				continue
 			}
+			m.celulas = append(m.celulas, celulaOnda{centro: ct, mascara: a, dist: m.distOnda(ct, w, h)})
 			cor := comAlfa(tema.Texto, traco*float64(a))
 			if !m.deBaixo {
 				paint.FillShape(o, cor, clip.Stroke{Path: hexPath(ct, R), Width: 1.2 * pxDp}.Op())
@@ -761,3 +768,116 @@ func sorteioLado(c, l, k int) float32 {
 	h ^= h >> 15
 	return float32(h%1000) / 1000
 }
+
+// ------------------------------------------------------------ onda
+
+// A ONDA: de tempos em tempos uma faixa de luz azul atravessa a malha,
+// saindo do canto de onde ela nasce e se desfazendo junto com ela. É
+// fundo, então é discreta e rara: uma onda de ondaDuracao a cada
+// ondaPeriodo, e no intervalo NENHUM quadro é pedido — a janela fica
+// parada como sempre esteve. Durante a onda os quadros saem a ~24 por
+// segundo (ondaQuadro), e não no ritmo da tela, porque cada um redesenha
+// o Painel inteiro. Só anda com a janela em foco e com o movimento do
+// sistema ligado (ver movimento.go).
+const (
+	ondaPeriodo = 10 * time.Second
+	ondaDuracao = 2400 * time.Millisecond
+	ondaQuadro  = 42 * time.Millisecond
+	// largura da faixa, na distância normalizada (0 no canto de origem,
+	// 1 na borda oposta)
+	ondaLargura = 0.15
+)
+
+// ondaInicio é o relógio das ondas: os dois trechos andam juntos.
+var ondaInicio = time.Now()
+
+// janelaFocada vem do ConfigEvent da janela principal (é lá que a malha
+// mora): sem foco, a onda espera.
+var janelaFocada = true
+
+type celulaOnda struct {
+	centro  f32.Point
+	mascara float32 // a mesma da malha: a onda some junto com ela
+	dist    float32 // 0 no canto de origem, ~1 na borda oposta
+}
+
+// distOnda: no cartão a onda varre da direita para a esquerda, como a
+// malha dele se desfaz; no trecho de baixo ela sai do canto em arco.
+func (m *trechoMalha) distOnda(ct f32.Point, w, h float32) float32 {
+	switch {
+	case m.cartao:
+		return 0.85*(1-ct.X/w) + 0.15*(ct.Y/h)
+	case m.deBaixo:
+		fx, fy := ct.X/w, 1-ct.Y/h
+		return float32(math.Sqrt(float64(fx*fx + fy*fy)))
+	}
+	fx, fy := 1-ct.X/w, ct.Y/h
+	return float32(math.Sqrt(float64(fx*fx+fy*fy)) / math.Sqrt2)
+}
+
+// ondaAgora diz onde está a frente da onda; sem onda, quanto falta para
+// a próxima. A frente entra antes do canto e sai depois da borda, para a
+// faixa nascer e morrer fora da malha, sem estalo.
+func ondaAgora(agora time.Time) (frente float32, ativa bool, falta time.Duration) {
+	fase := agora.Sub(ondaInicio) % ondaPeriodo
+	if fase >= ondaDuracao {
+		return 0, false, ondaPeriodo - fase
+	}
+	p := float32(fase) / float32(ondaDuracao)
+	return -2*ondaLargura + p*(1+4*ondaLargura), true, 0
+}
+
+func (m *trechoMalha) desenharOnda(gtx layout.Context) {
+	if !movimentoLigado.Load() || !janelaFocada || len(m.celulas) == 0 {
+		return
+	}
+	frente, ativa, falta := ondaAgora(gtx.Now)
+	if !ativa {
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(falta)})
+		return
+	}
+	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(ondaQuadro)})
+	// no escuro o azul sobre o fundo quase preto acende muito mais: a
+	// mesma tinta virava uma faixa saturada, e não um brilho
+	amp := float32(0.11)
+	if tema.Escuro {
+		amp = 0.05
+	}
+	r := (malhaRaio - 3) * gtx.Metric.PxPerDp
+	defer clip.Rect{Max: m.tam}.Push(gtx.Ops).Pop()
+	for _, c := range m.celulas {
+		x := (c.dist - frente) / ondaLargura
+		if x < -2.2 || x > 2.2 {
+			continue
+		}
+		a := amp * c.mascara * float32(math.Exp(float64(-x*x)))
+		if a < 0.008 {
+			continue
+		}
+		paint.FillShape(gtx.Ops, comAlfa(tema.AzulCheio, float64(a)), clip.Outline{Path: caminhoHex(gtx.Ops, c.centro, r)}.Op())
+	}
+}
+
+// caminhoHex é o hexágono de topo plano de centro c e raio r.
+func caminhoHex(o *op.Ops, c f32.Point, r float32) clip.PathSpec {
+	var p clip.Path
+	p.Begin(o)
+	for k := 0; k < 6; k++ {
+		pt := f32.Pt(c.X+r*hexCos[k], c.Y+r*hexSen[k])
+		if k == 0 {
+			p.MoveTo(pt)
+		} else {
+			p.LineTo(pt)
+		}
+	}
+	p.Close()
+	return p.End()
+}
+
+var hexCos, hexSen = func() (c, s [6]float32) {
+	for k := 0; k < 6; k++ {
+		a := math.Pi / 3 * float64(k)
+		c[k], s[k] = float32(math.Cos(a)), float32(math.Sin(a))
+	}
+	return
+}()

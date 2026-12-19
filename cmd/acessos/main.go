@@ -188,6 +188,8 @@ func main() {
 		}
 	}
 	aplicarTemaFlag()
+	// a onda da malha do Painel respeita o "menos movimento" do sistema
+	lerPreferenciaMovimento()
 
 	// Painel é sempre a primeira aba, fixa — evita o estado "zero abas" se
 	// o operador fechar todas as conexões (ver gtk.md, padrão B).
@@ -750,6 +752,7 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 			// esconde os botões de janela (que já existem logo acima).
 			sistemaDecora = e.Config.Decorated
 			janelaMaximizada = e.Config.Mode != app.Windowed
+			janelaFocada = e.Config.Focused
 
 		case app.FrameEvent:
 			est.atualizarInibicao(activeTab())
