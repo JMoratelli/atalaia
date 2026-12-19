@@ -43,7 +43,7 @@ func confirmarDestrutivoEm(w *app.Window, titulo string, itens []string, rotulo 
 	if !comEspera {
 		d.desde = time.Now().Add(-esperaDestrutiva)
 	}
-	abrirDialogo(d)
+	abrirDialogoEm(w, d)
 }
 
 func (d *dlgConfirmar) Titulo() string   { return d.titulo }

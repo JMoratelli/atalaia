@@ -4,6 +4,7 @@ import (
 	"image"
 	"sync"
 
+	"gioui.org/app"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -27,6 +28,12 @@ import (
 var (
 	modalMu    sync.Mutex
 	modalAtual dialogo
+	// modalDono é a janela que desenha o modal; nil é a principal. Uma
+	// aba destacada (janelasessao.go) abre os diálogos dela na própria
+	// janela, por abrirDialogoEm — senão a confirmação de excluir do SFTP
+	// destacado aparecia na janela principal, talvez escondida atrás.
+	// Cada janela desenha só o modal que é dela, como o menu (menu.go).
+	modalDono *app.Window
 )
 
 // dialogo é o que um modal precisa saber fazer. O corpo é desenhado dentro
@@ -38,16 +45,44 @@ type dialogo interface {
 	Largura() unit.Dp
 }
 
-func abrirDialogo(d dialogo) {
+func abrirDialogo(d dialogo) { abrirDialogoEm(nil, d) }
+
+// abrirDialogoEm abre o diálogo na janela dono (nil ou a principal: na
+// principal).
+func abrirDialogoEm(dono *app.Window, d dialogo) {
+	if dono == janelaPrincipal {
+		dono = nil
+	}
 	modalMu.Lock()
-	modalAtual = d
+	modalAtual, modalDono = d, dono
 	modalMu.Unlock()
 }
 
 func fecharDialogo() {
 	modalMu.Lock()
-	modalAtual = nil
+	modalAtual, modalDono = nil, nil
 	modalMu.Unlock()
+}
+
+// devolverDialogo leva para a janela principal o diálogo que era da
+// janela w, que está fechando: sem quem o desenhe, ele ficaria aberto e
+// invisível, e com modal aberto o teclado não chega a aba nenhuma.
+func devolverDialogo(w *app.Window) {
+	modalMu.Lock()
+	if modalDono == w {
+		modalDono = nil
+	}
+	modalMu.Unlock()
+}
+
+// dialogoDa devolve o modal se ele é da janela w (nil: a principal).
+func dialogoDa(w *app.Window) dialogo {
+	modalMu.Lock()
+	defer modalMu.Unlock()
+	if modalDono != w {
+		return nil
+	}
+	return modalAtual
 }
 
 func dialogoAtual() dialogo {
@@ -64,7 +99,12 @@ var tagModal = new(int)
 // engole os eventos de ponteiro: sem isso dá pra clicar num card do painel
 // com o diálogo aberto na frente.
 func layoutModal(gtx layout.Context, th *material.Theme) layout.Dimensions {
-	d := dialogoAtual()
+	return layoutModalEm(gtx, th, nil)
+}
+
+// layoutModalEm desenha o modal da janela w (nil: a principal).
+func layoutModalEm(gtx layout.Context, th *material.Theme, w *app.Window) layout.Dimensions {
+	d := dialogoDa(w)
 	if d == nil {
 		return layout.Dimensions{}
 	}

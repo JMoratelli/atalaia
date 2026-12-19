@@ -43,6 +43,12 @@ import (
 type sftpTab struct {
 	th *material.Theme
 	w  *app.Window
+	// jan/tha: a janela e o tema de quem desenha esta aba AGORA, trocados
+	// ao destacar a aba (ver TrocarJanela e janelasessao.go); w e th são
+	// os do nascimento e valem enquanto não houver troca. Atômicos: a
+	// goroutine da rede pede quadro (invalidar) enquanto a do desenho troca.
+	jan atomic.Pointer[app.Window]
+	tha atomic.Pointer[material.Theme]
 	invalidador
 	titulo string
 	host   string
@@ -172,7 +178,7 @@ func newSFTPTab(w *app.Window, spec map[string]string) (Tab, error) {
 		user: spec["user"], senha: spec["pass"],
 		estado: "conectando…",
 	}
-	t.splash = novoSplash(func() *app.Window { return w })
+	t.splash = novoSplash(t.janela)
 	t.local.sel = map[string]bool{}
 	t.remoto.sel = map[string]bool{}
 	t.remoto.remoto = true
@@ -246,7 +252,7 @@ func (t *sftpTab) conectar() {
 		if ec := erroDeChave(err); ec != nil {
 			t.setEstado(ec.Error())
 			t.splash.setErro(ec.Error())
-			pedirConfiancaHostKey(t.w, ec, func() { go t.conectar() })
+			pedirConfiancaHostKey(t.janela(), ec, func() { go t.conectar() })
 			return
 		}
 		t.setEstado(err.Error())
@@ -787,6 +793,33 @@ func (t *sftpTab) ApontarPara(nome, host string, porta int, usuario, senha strin
 	go t.conectar()
 }
 
+// janela é onde esta aba está sendo desenhada agora: tudo que pede
+// redesenho, publica no clipboard ou abre diálogo passa por aqui, e não
+// pela janela do nascimento — destacada, a aba desenha noutra.
+func (t *sftpTab) janela() *app.Window {
+	if w := t.jan.Load(); w != nil {
+		return w
+	}
+	return t.w
+}
+
+// temaDaJanela é o Theme da janela atual (um por janela: o text.Shaper
+// dele é cache sem trava, ver o campo tha em rdptab.go).
+func (t *sftpTab) temaDaJanela() *material.Theme {
+	if th := t.tha.Load(); th != nil {
+		return th
+	}
+	return t.th
+}
+
+// TrocarJanela leva a aba para outra janela (destacar e devolver). A
+// sessão não é tocada: muda só quem desenha.
+func (t *sftpTab) TrocarJanela(w *app.Window, th *material.Theme) {
+	t.jan.Store(w)
+	t.tha.Store(th)
+	t.invalidar()
+}
+
 // aplicarListagens troca o conteúdo dos painéis, no laço de quadro e só
 // aqui. Depois disto, nada mais mexe em itens/btnItem/sel durante o
 // quadro — que é a condição para o laço de cliques poder confiar nos
@@ -797,7 +830,7 @@ func (t *sftpTab) ApontarPara(nome, host string, porta int, usuario, senha strin
 // chamando isto a cada pedaço copiado — está em invalidador (ver
 // invalidar.go, compartilhado com sshTab).
 func (t *sftpTab) invalidar() {
-	t.disparar(t.w)
+	t.disparar(t.janela())
 }
 
 func (t *sftpTab) aplicarListagens() {
@@ -868,8 +901,8 @@ func (t *sftpTab) iniciarTransferenciaPara(itens []itemArquivo, paraRemoto bool,
 	}
 	// três saídas, como no original: sobrescrever, pular os existentes
 	// (os demais vão assim mesmo) ou cancelar tudo.
-	abrirDialogo(&dlgConflito{
-		w: t.w, nomes: conf,
+	abrirDialogoEm(t.janela(), &dlgConflito{
+		w: t.janela(), nomes: conf,
 		sobrescrever: func() { go t.transferir(itens, paraRemoto, nil, pasta) },
 		pular: func() {
 			pular := map[string]bool{}

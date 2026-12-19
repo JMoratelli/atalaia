@@ -58,7 +58,18 @@ type tabBar struct {
 	reordenando  bool
 	arrasto      int
 	pressX       float32
+	pressY       float32
 	fimReordenar time.Time
+
+	// Arrastar para FORA da tira (para baixo, até a área da sessão, ou
+	// para cima, além da janela) e soltar destaca a aba em janela própria:
+	// fora diz que o ponteiro está longe o bastante, e aoSoltarFora é
+	// quem destaca (main.go). Enquanto está fora a ordem não muda, e a
+	// aba levada fica translúcida — é o aviso de que soltar ali a tira
+	// da tira. alturaTira vem do último desenho.
+	fora         bool
+	aoSoltarFora func(Tab)
+	alturaTira   int
 }
 
 // Rolagem da tira: UM passo por gesto.
@@ -77,6 +88,10 @@ const (
 	// clique que o Clickable dela ainda entrega não conta.
 	limiarArrasto      = unit.Dp(8)
 	folgaCliqueArrasto = 300 * time.Millisecond
+	// limiarFora: quanto além da tira (acima ou abaixo) o ponteiro tem de
+	// ir para o soltar destacar. Folgado de propósito: reordenar com a mão
+	// escorregando um pouco para baixo não pode virar janela nova.
+	limiarFora = unit.Dp(56)
 )
 
 func newTabBar(tabs []Tab) *tabBar {
@@ -213,20 +228,26 @@ func (b *tabBar) update(gtx layout.Context) {
 	}
 }
 
-// arrastar leva a aba segura até a coordenada x da tira: liga o modo de
-// reordenar depois do limiar e troca a aba de lugar com a vizinha a cada
-// meio de aba que o cursor cruza. A aba fixa (Painel) não sai do começo e
-// ninguém passa à frente dela.
-func (b *tabBar) arrastar(x, limiar float32) {
+// arrastar leva a aba segura até (x, y) da tira: liga o modo de reordenar
+// depois do limiar e troca a aba de lugar com a vizinha a cada meio de aba
+// que o cursor cruza. A aba fixa (Painel) não sai do começo e ninguém
+// passa à frente dela. Longe da tira (limiarFora), marca fora: soltar ali
+// destaca a aba.
+func (b *tabBar) arrastar(x, y, limiar, foraLimiar float32) {
 	if !b.segurando || b.arrasto <= 0 || b.arrasto >= len(b.tabs) || len(b.largurasAba) != len(b.tabs) {
 		return
 	}
 	if !b.reordenando {
-		if d := x - b.pressX; d > -limiar && d < limiar {
+		dx, dy := x-b.pressX, y-b.pressY
+		if dx > -limiar && dx < limiar && dy > -limiar && dy < limiar {
 			return
 		}
 		b.reordenando = true
 		b.idx = b.arrasto // como no navegador: a aba levada é a que fica à vista
+	}
+	b.fora = b.aoSoltarFora != nil && (y > float32(b.alturaTira)+foraLimiar || y < -foraLimiar)
+	if b.fora {
+		return
 	}
 	for {
 		i := b.arrasto
@@ -266,12 +287,18 @@ func (b *tabBar) trocar(i, j int) {
 	b.arrasto = j
 }
 
-// soltar encerra o arrasto (botão solto ou ponteiro cancelado).
-func (b *tabBar) soltar() {
+// soltar encerra o arrasto. Solto longe da tira (fora), a aba é destacada;
+// cancelado (o sistema tirou o ponteiro), nunca.
+func (b *tabBar) soltar(cancelado bool) {
 	if b.reordenando {
 		b.fimReordenar = time.Now()
 	}
-	b.segurando, b.reordenando = false, false
+	destacar := b.fora && b.reordenando && !cancelado
+	i := b.arrasto
+	b.segurando, b.reordenando, b.fora = false, false, false
+	if destacar && i > 0 && i < len(b.tabs) && b.aoSoltarFora != nil {
+		b.aoSoltarFora(b.tabs[i])
+	}
 }
 
 // layout desenha a tira de abas na altura toda do topo, com as abas
@@ -286,6 +313,7 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 
 	h := gtx.Constraints.Max.Y
 	gtx.Constraints.Min.Y = h
+	b.alturaTira = h
 
 	if len(b.largurasAba) != len(b.tabs) {
 		b.largurasAba = make([]int, len(b.tabs))
@@ -305,6 +333,9 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 			var fechar *widget.Clickable
 			if !b.tabs[i].Pinned() {
 				fechar = &b.closeBtn[i]
+			}
+			if b.fora && i == b.arrasto {
+				defer paint.PushOpacity(gtx.Ops, 0.45).Pop()
 			}
 			d := layoutAba(gtx, th, b.tabs[i], i == b.idx, colada && i == 0, &b.selectBtn[i], fechar, maxAba)
 			d.Size.X += gtx.Dp(abaEspaco)
@@ -459,15 +490,19 @@ func (b *tabBar) rolagem(gtx layout.Context) {
 		switch pe.Kind {
 		case pointer.Press:
 			if i := b.abaEm(pe.Position.X); i >= 0 && pe.Buttons.Contain(pointer.ButtonPrimary) && !b.tabs[i].Pinned() {
-				b.segurando, b.reordenando = true, false
-				b.arrasto, b.pressX = i, pe.Position.X
+				b.segurando, b.reordenando, b.fora = true, false, false
+				b.arrasto, b.pressX, b.pressY = i, pe.Position.X, pe.Position.Y
 			}
 			continue
 		case pointer.Drag:
-			b.arrastar(pe.Position.X, float32(gtx.Dp(limiarArrasto)))
+			b.arrastar(pe.Position.X, pe.Position.Y,
+				float32(gtx.Dp(limiarArrasto)), float32(gtx.Dp(limiarFora)))
 			continue
-		case pointer.Release, pointer.Cancel:
-			b.soltar()
+		case pointer.Release:
+			b.soltar(false)
+			continue
+		case pointer.Cancel:
+			b.soltar(true)
 			continue
 		}
 		b.acumulado += pe.Scroll.Y

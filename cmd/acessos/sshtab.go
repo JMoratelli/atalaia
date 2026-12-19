@@ -55,6 +55,12 @@ const spTerminal = unit.Sp(13)
 type sshTab struct {
 	th *material.Theme
 	w  *app.Window
+	// jan/tha: a janela e o tema de quem desenha esta aba AGORA, trocados
+	// ao destacar a aba (ver TrocarJanela e janelasessao.go); w e th são
+	// os do nascimento e valem enquanto não houver troca. Atômicos: a
+	// goroutine da rede pede quadro (invalidar) enquanto a do desenho troca.
+	jan atomic.Pointer[app.Window]
+	tha atomic.Pointer[material.Theme]
 	invalidador
 	titulo string
 	host   string
@@ -263,13 +269,40 @@ func (e escritorEntrada) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// janela é onde esta aba está sendo desenhada agora: tudo que pede
+// redesenho, publica no clipboard ou abre diálogo passa por aqui, e não
+// pela janela do nascimento — destacada, a aba desenha noutra.
+func (t *sshTab) janela() *app.Window {
+	if w := t.jan.Load(); w != nil {
+		return w
+	}
+	return t.w
+}
+
+// temaDaJanela é o Theme da janela atual (um por janela: o text.Shaper
+// dele é cache sem trava, ver o campo tha em rdptab.go).
+func (t *sshTab) temaDaJanela() *material.Theme {
+	if th := t.tha.Load(); th != nil {
+		return th
+	}
+	return t.th
+}
+
+// TrocarJanela leva a aba para outra janela (destacar e devolver). A
+// sessão não é tocada: muda só quem desenha.
+func (t *sshTab) TrocarJanela(w *app.Window, th *material.Theme) {
+	t.jan.Store(w)
+	t.tha.Store(th)
+	t.invalidar()
+}
+
 // invalidar existe para a aba poder ser exercitada sem janela (testes):
-// o resto do código chama isto em vez de t.w.Invalidate() direto. A
+// o resto do código chama isto em vez de t.janela().Invalidate() direto. A
 // insistência contra a guarda mayInvalidate do Gio está em invalidador,
 // em invalidar.go — compartilhada com sftpTab, que tem a mesma corrida
 // (goroutine de fundo batendo Invalidate() a qualquer momento).
 func (t *sshTab) invalidar() {
-	t.disparar(t.w)
+	t.disparar(t.janela())
 }
 
 func (t *sshTab) Title() string { return t.titulo }
@@ -291,7 +324,7 @@ func (t *sshTab) laco() {
 		title:      t.titulo,
 		stop:       t.stop,
 		religar:    t.religar,
-		janela:     func() *app.Window { return t.w },
+		janela:     func() *app.Window { return t.janela() },
 		caiu:       &t.caiu,
 		auto:       &t.auto,
 		rodar:      t.sessao,
@@ -349,7 +382,7 @@ func (t *sshTab) sessao() fimSessao {
 			// clique manual do operador.
 			t.splash.setErro(ec.Error() + " — aguardando sua decisão")
 			aceito := make(chan struct{}, 1)
-			pedirConfiancaHostKey(t.w, ec, func() {
+			pedirConfiancaHostKey(t.janela(), ec, func() {
 				select {
 				case aceito <- struct{}{}:
 				default:
@@ -639,11 +672,11 @@ func (t *sshTab) copiarSelecao() {
 		// reentrante duas vezes na mesma goroutine e travava o app inteiro
 		// (Ctrl+Shift+C sem seleção nenhuma, direto do HandleKey).
 		texto = t.term.String()
-		publicarClipboard(t.w, strings.TrimRight(texto, "\n \t"))
+		publicarClipboard(t.janela(), strings.TrimRight(texto, "\n \t"))
 		t.setEstado("tela copiada")
 		return
 	}
-	publicarClipboard(t.w, texto)
+	publicarClipboard(t.janela(), texto)
 	t.setEstado("seleção copiada")
 }
 
@@ -737,8 +770,8 @@ func (t *sshTab) colarDoSistema() {
 		// Sem colagem protegida, várias linhas no shell RODAM ao chegar:
 		// pergunta antes (ver sshcolar.go).
 		if n := linhasDoColar(texto); n > 1 {
-			naJanelaPrincipal(t.w, func() {
-				abrirDialogo(&dlgColarLinhas{texto: texto, n: n, colar: func() { t.enviar([]byte(texto)) }})
+			naJanelaPrincipal(t.janela(), func() {
+				abrirDialogoEm(t.janela(), &dlgColarLinhas{texto: texto, n: n, colar: func() { t.enviar([]byte(texto)) }})
 			})
 			return
 		}
@@ -1005,7 +1038,7 @@ func (t *sshTab) layoutTerminal(gtx layout.Context) layout.Dimensions {
 	defer clip.Rect{Max: image.Pt(size.X-margem, size.Y-margem)}.Push(gtx.Ops).Pop()
 	t.desenharGrade(gtx, cols, rows, avanco, alturaCel)
 	icSsh, corSsh, _ := t.Selo()
-	desenharSplash(gtx, t.th, t.splash,
+	desenharSplash(gtx, t.temaDaJanela(), t.splash,
 		fmt.Sprintf("%s@%s:%d", t.user, t.host, t.porta), icSsh, corSsh,
 		&t.btnSplash, t.Reconectar)
 
@@ -1030,7 +1063,7 @@ func (t *sshTab) layoutTerminal(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	if texto != "" {
-		txt(t.th, fonteMono, spCorpo, texto, tema.AtencaoFg).Layout(gtx)
+		txt(t.temaDaJanela(), fonteMono, spCorpo, texto, tema.AtencaoFg).Layout(gtx)
 	}
 	return layout.Dimensions{Size: size}
 }
@@ -1050,7 +1083,7 @@ func (t *sshTab) medidaCelula(gtx layout.Context) (float64, int) {
 	gtxM.Constraints.Min = image.Point{}
 	gtxM.Constraints.Max = image.Pt(1<<20, 1<<20)
 	macro := op.Record(gtx.Ops)
-	d := txt(t.th, fonteMono, t.corpoAtual(), strings.Repeat("M", amostra), tema.TermFg).Layout(gtxM)
+	d := txt(t.temaDaJanela(), fonteMono, t.corpoAtual(), strings.Repeat("M", amostra), tema.TermFg).Layout(gtxM)
 	macro.Stop() // medição: nada disso vai pra tela
 	return float64(d.Size.X) / amostra, d.Size.Y
 }
@@ -1236,7 +1269,7 @@ func (t *sshTab) desenharGrade(gtx layout.Context, cols, rows int, avanco float6
 			gtxL := gtx
 			gtxL.Constraints.Min = image.Point{}
 			gtxL.Constraints.Max = image.Pt(1<<20, ch)
-			txt(t.th, fonte, t.corpoAtual(), s, fg).Layout(gtxL)
+			txt(t.temaDaJanela(), fonte, t.corpoAtual(), s, fg).Layout(gtxL)
 			if sozinho {
 				rec.Pop()
 			}
@@ -1466,7 +1499,7 @@ func (t *sshTab) inserirSnippet(s model.Snippet) {
 // Windows num PDV Linux é erro caro, então a plataforma de cada snippet
 // fica visível na linha.
 func (t *sshTab) layoutSnips(gtx layout.Context) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	termo := strings.ToLower(strings.TrimSpace(t.filtroSnip.Text()))
 
 	var visiveis []int

@@ -313,12 +313,12 @@ func (t *sftpTab) painel(gtx layout.Context, p *painelArquivos, origem image.Poi
 				// de rede e continua usável enquanto se espera a conexão.
 				if p.remoto && t.cliente() == nil {
 					icSftp, corSftp, _ := t.Selo()
-					return desenharSplash(gtx, t.th, t.splash,
+					return desenharSplash(gtx, t.temaDaJanela(), t.splash,
 						fmt.Sprintf("%s@%s:%d", t.user, t.host, t.porta), icSftp, corSftp,
 						&t.btnSplash, func() { go t.conectar() })
 				}
 				if p.erro != "" {
-					return layout.Center.Layout(gtx, rotulo(t.th, fonteMono, unit.Sp(11.5), p.erro, tema.ErroFg))
+					return layout.Center.Layout(gtx, rotulo(t.temaDaJanela(), fonteMono, unit.Sp(11.5), p.erro, tema.ErroFg))
 				}
 				return t.listaArquivos(gtx, p)
 			}),
@@ -327,7 +327,7 @@ func (t *sftpTab) painel(gtx layout.Context, p *painelArquivos, origem image.Poi
 }
 
 func (t *sftpTab) cabecalhoPainel(gtx layout.Context, p *painelArquivos) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	ic, cor, titulo := icons.HardwareComputer, tema.Azul, "Esta máquina"
 	sub := ""
 	if p.remoto {
@@ -460,7 +460,7 @@ func migalhas(caminho string, remoto bool) []migalha {
 // caminhoPainel: as migalhas num campo, ou o próprio campo de texto
 // quando se clica no vazio ao lado delas (ou no lápis).
 func (t *sftpTab) caminhoPainel(gtx layout.Context, p *painelArquivos) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	altura := gtx.Dp(34)
 	if p.editando {
 		if p.focouCam && !gtx.Focused(&p.caminho) {
@@ -553,7 +553,7 @@ func (t *sftpTab) migalha(gtx layout.Context, btn *widget.Clickable, nome string
 		if ultimo || btn.Hovered() {
 			cor = tema.Texto
 		}
-		l := txt(t.th, fonteMono, unit.Sp(12), nome, cor)
+		l := txt(t.temaDaJanela(), fonteMono, unit.Sp(12), nome, cor)
 		if ultimo {
 			l = negrito(l)
 		}
@@ -570,7 +570,7 @@ func (t *sftpTab) migalha(gtx layout.Context, btn *widget.Clickable, nome string
 
 // filtroPainel: a busca DENTRO da pasta aberta, com a lupa.
 func (t *sftpTab) filtroPainel(gtx layout.Context, p *painelArquivos) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	marcarFoco(gtx.Focused(&p.filtro))
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
@@ -601,7 +601,7 @@ func (t *sftpTab) filtroPainel(gtx layout.Context, p *painelArquivos) layout.Dim
 
 // colunas é o cabeçalho da lista. Os tamanhos são os mesmos das linhas.
 func (t *sftpTab) colunas(gtx layout.Context) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	cab := func(s string) layout.Widget {
 		return rotuloLinha(th, fonteMono, unit.Sp(9.5), s, tema.Fraco)
 	}
@@ -638,20 +638,20 @@ func (t *sftpTab) listaArquivos(gtx layout.Context, p *painelArquivos) layout.Di
 		if len(p.itens) > 0 {
 			msg = "Nada com esse nome nesta pasta"
 		}
-		return layout.Center.Layout(gtx, rotulo(t.th, fonteSans, unit.Sp(12.5), msg, tema.Fraco))
+		return layout.Center.Layout(gtx, rotulo(t.temaDaJanela(), fonteSans, unit.Sp(12.5), msg, tema.Fraco))
 	}
 	// A pasta de destino do arrasto, se o ponteiro estiver sobre uma.
 	destino := ""
 	if t.arrastando && t.origem != nil && t.origem != p && t.ladoSob(t.posAtual) == p {
 		destino = t.pastaSob(p, t.posAtual)
 	}
-	return material.List(t.th, &p.lista).Layout(gtx, len(itens), func(gtx layout.Context, i int) layout.Dimensions {
+	return material.List(t.temaDaJanela(), &p.lista).Layout(gtx, len(itens), func(gtx layout.Context, i int) layout.Dimensions {
 		return t.linhaArquivo(gtx, p, i, itens[i], destino)
 	})
 }
 
 func (t *sftpTab) linhaArquivo(gtx layout.Context, p *painelArquivos, i int, it itemArquivo, destino string) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	h := gtx.Dp(sftpLinhaH)
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, h))
 	btn := &p.btnItem[i]
@@ -762,14 +762,14 @@ func (t *sftpTab) botaoSeta(gtx layout.Context, btn *widget.Clickable, ic *widge
 			})
 		}),
 		layout.Rigid(layout.Spacer{Height: 4}.Layout),
-		layout.Rigid(rotulo(t.th, fonteMono, unit.Sp(10), rot, tema.Fraco)),
+		layout.Rigid(rotulo(t.temaDaJanela(), fonteMono, unit.Sp(10), rot, tema.Fraco)),
 	)
 }
 
 // ----------------------------------------------------------------- rodapé
 
 func (t *sftpTab) rodape(gtx layout.Context) layout.Dimensions {
-	th := t.th
+	th := t.temaDaJanela()
 	t.mu.Lock()
 	msg, erro := t.msg, t.msgErro
 	feito, total, arq, i, n, inicio := t.progFeito, t.progTotal, t.progArquivo, t.progI, t.progN, t.progInicio
@@ -994,7 +994,7 @@ func (t *sftpTab) desenharFantasma(gtx layout.Context) {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return icone(gtx, ic, cor, 16) }),
 			layout.Rigid(layout.Spacer{Width: 8}.Layout),
-			layout.Rigid(rotuloLinha(t.th, fonteSans, unit.Sp(12.5), oque, tema.Texto)),
+			layout.Rigid(rotuloLinha(t.temaDaJanela(), fonteSans, unit.Sp(12.5), oque, tema.Texto)),
 		)
 	})
 	conteudo := rec.Stop()
@@ -1038,7 +1038,7 @@ func (t *sftpTab) menuDeContexto(pos image.Point) {
 			for _, it := range sel {
 				caminhos = append(caminhos, juntarLado(p.caminho.Text(), it.nome, p.remoto))
 			}
-			gtxClipboard(t.w, strings.Join(caminhos, "\n"))
+			gtxClipboard(t.janela(), strings.Join(caminhos, "\n"))
 		}})
 	}
 	itens = append(itens,
@@ -1050,7 +1050,7 @@ func (t *sftpTab) menuDeContexto(pos image.Point) {
 	}
 	// A posição do ponteiro na JANELA: o deslocamento da área de conteúdo
 	// não conta a barra da sessão que fica em cima desta aba.
-	abrirMenu(t.w, ultimaPosPonteiro(), itens)
+	abrirMenu(t.janela(), ultimaPosPonteiro(), itens)
 	t.invalidar()
 }
 
@@ -1060,8 +1060,8 @@ func (t *sftpTab) criarPasta(p *painelArquivos) {
 		return
 	}
 	base := p.caminho.Text()
-	abrirDialogo(&dlgTexto{
-		w: t.w, titulo: "Nova pasta", dica: "nome da pasta",
+	abrirDialogoEm(t.janela(), &dlgTexto{
+		w: t.janela(), titulo: "Nova pasta", dica: "nome da pasta",
 		ok: func(nome string) error {
 			nome = strings.TrimSpace(nome)
 			if nome == "" {
@@ -1092,7 +1092,7 @@ func (t *sftpTab) renomear(p *painelArquivos) {
 	antigo := sel[0].nome
 	base := p.caminho.Text()
 	d := &dlgTexto{
-		w: t.w, titulo: "Renomear", dica: "novo nome",
+		w: t.janela(), titulo: "Renomear", dica: "novo nome",
 		ok: func(novo string) error {
 			novo = strings.TrimSpace(novo)
 			if novo == "" || novo == antigo {
@@ -1124,7 +1124,7 @@ func (t *sftpTab) renomear(p *painelArquivos) {
 		},
 	}
 	d.valor.SetText(antigo)
-	abrirDialogo(d)
+	abrirDialogoEm(t.janela(), d)
 }
 
 // excluir pede confirmação com a contagem (recursiva) do que vai sair, nos
@@ -1151,7 +1151,7 @@ func (t *sftpTab) excluir(p *painelArquivos) {
 	// A contagem regressiva é para LOTE: apagar um arquivo solto com três
 	// segundos de espera irrita sem proteger nada.
 	emLote := len(itens) > 1 || pastas > 0
-	confirmarDestrutivoEm(t.w, titulo, lista, "Excluir definitivamente", emLote, func() {
+	confirmarDestrutivoEm(t.janela(), titulo, lista, "Excluir definitivamente", emLote, func() {
 		if p.remoto {
 			go t.excluirRemoto(itens)
 			return

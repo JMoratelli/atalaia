@@ -688,10 +688,11 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 		})
 	}
 
-	// destacar tira a aba da tira e a abre em janela própria, já em tela
-	// cheia. Roda de dentro do quadro, na goroutine do laço — é quem pode
-	// mexer na tira.
-	destacar := func(t abaDestacavel) {
+	// destacar tira a aba da tira e a abre em janela própria — em tela
+	// cheia (cheia) ou em janela normal, que é a de pôr lado a lado. Roda
+	// de dentro do quadro, na goroutine do laço — é quem pode mexer na
+	// tira.
+	destacar := func(t abaDestacavel, cheia bool) {
 		i := bar.indiceDe(t)
 		if i < 0 {
 			return
@@ -700,8 +701,15 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 		if !ok {
 			return
 		}
-		abrirJanelaSessao(aba.(abaDestacavel), true,
+		abrirJanelaSessao(aba.(abaDestacavel), cheia,
 			func(v abaDestacavel) { devolverAba(v, chave) })
+	}
+	// Arrastar uma aba para fora da tira destaca em janela normal, de
+	// qualquer tipo: é o gesto de montar mosaico.
+	bar.aoSoltarFora = func(t Tab) {
+		if d, ok := t.(abaDestacavel); ok {
+			destacar(d, false)
+		}
 	}
 
 	for {
@@ -760,7 +768,7 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 			gtx := app.NewContext(&ops, e)
 			if btnTelaCheia.Clicked(gtx) {
 				if t, ok := activeTab().(abaDestacavel); ok {
-					destacar(t)
+					destacar(t, ehTelaRemota(t))
 				}
 			}
 			// Teclado e clipboard fora do Linux (Windows) passam pelo
@@ -907,10 +915,16 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 									if _, pode := activeTab().(abaDestacavel); !pode {
 										return layoutBarraSessao(gtx, th, a)
 									}
+									// Tela remota (RDP, VNC) sai em tela
+									// cheia; terminal e SFTP, em janela
+									// normal, para pôr lado a lado.
+									ic := icons.ActionOpenInNew
+									if ehTelaRemota(activeTab()) {
+										ic = icons.NavigationFullscreen
+									}
 									return layoutBarraSessao(gtx, th, a,
 										func(gtx layout.Context) layout.Dimensions {
-											return ferramenta(gtx, &btnTelaCheia,
-												icons.NavigationFullscreen, tema.TopoSec)
+											return ferramenta(gtx, &btnTelaCheia, ic, tema.TopoSec)
 										})
 								}),
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {

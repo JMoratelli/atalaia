@@ -32,7 +32,7 @@ type dlgHostKey struct {
 }
 
 func pedirConfiancaHostKey(w *app.Window, e *hostkey.ErroChave, aoAceito func()) {
-	abrirDialogo(&dlgHostKey{w: w, erro: e, aoAceito: aoAceito})
+	abrirDialogoEm(w, &dlgHostKey{w: w, erro: e, aoAceito: aoAceito})
 }
 
 func (d *dlgHostKey) Titulo() string {

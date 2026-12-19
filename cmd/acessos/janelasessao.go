@@ -190,6 +190,12 @@ func (j *janelaSessao) laco() {
 	defer func() {
 		esquecerJanela(j.w)
 		desmarcarDestacada(j.t)
+		// o que estava aberto nesta janela vai para a principal, onde
+		// a aba também volta
+		devolverDialogo(j.w)
+		if m := menuAtual; m != nil && m.dono == j.w {
+			fecharMenu()
+		}
 
 		// SÓ Liberar, nunca Stop: cada janela do Gio tem a PRÓPRIA
 		// conexão Wayland (newWLWindow → newWLDisplay, em
@@ -304,6 +310,11 @@ func (j *janelaSessao) quadro(e app.FrameEvent, ops *op.Ops) (ok bool) {
 
 	j.tratarBotoes(gtx)
 	j.desenhar(gtx)
+	// o diálogo que uma aba destacada abre (excluir no SFTP, confiar na
+	// chave do servidor, colar várias linhas) aparece AQUI, por cima da
+	// janela inteira — ver abrirDialogoEm, em modal.go
+	gtx.Constraints = layout.Exact(gtx.Constraints.Max)
+	layoutModalEm(gtx, j.th, j.w)
 
 	e.Frame(gtx.Ops)
 	// No fim do quadro, como na janela principal: a marca é de quem
@@ -313,6 +324,15 @@ func (j *janelaSessao) quadro(e app.FrameEvent, ops *op.Ops) (ok bool) {
 }
 
 func umaAbaDe(j *janelaSessao) func() Tab { return func() Tab { return j.t } }
+
+// ehTelaRemota: a aba mostra a tela de outra máquina (RDP, VNC; ver a
+// interface telaRemota, em tab.go). Destacada pelo botão, ela vai para a
+// tela cheia; o resto (terminal, SFTP) vai para uma janela normal, que é a
+// de pôr lado a lado.
+func ehTelaRemota(t Tab) bool {
+	_, ok := t.(telaRemota)
+	return ok
+}
 
 func (j *janelaSessao) tratarBotoes(gtx layout.Context) {
 	if j.btnTelaCheia.Clicked(gtx) {
