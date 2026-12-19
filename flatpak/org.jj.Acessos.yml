@@ -98,6 +98,12 @@ modules:
         path: patches/libvncserver/5b270544.patch
       - type: patch
         path: patches/libvncserver/540332be.patch
+      - type: patch
+        path: patches/libvncserver/f4c87964.patch
+      - type: patch
+        path: patches/libvncserver/ce30cef7.patch
+      - type: patch
+        path: patches/libvncserver/eb17538d.patch
 
   # ---------------------------------------------------------- RDP
   # WITH_X11=OFF: este porte é Wayland (o X11 do Gio é só reserva de

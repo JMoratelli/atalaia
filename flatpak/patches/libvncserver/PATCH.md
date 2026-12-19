@@ -31,6 +31,9 @@ limpo:
 | `009008e2.patch` | `009008e2` | 2026-03-22 | CVE-2026-32853 | média |
 | `5b270544.patch` | `5b270544` | 2026-05-06 | CVE-2026-44988 | alta |
 | `540332be.patch` | `540332be` | 2026-05-29 | CVE-2026-50538 | alta |
+| `f4c87964.patch` | `f4c87964` | 2026-11-05 | GHSA-q4cx-772p-wppx | média |
+| `ce30cef7.patch` | `ce30cef7` | 2026-12-07 | — | — |
+| `eb17538d.patch` | `eb17538d` | 2026-12-11 | — | — |
 
 - **CVE-2026-32853** — leitura fora dos limites no heap em
   `HandleUltraZipBPP`, por não conferir a contagem de sub-retângulos.
@@ -43,6 +46,23 @@ limpo:
   atacante, no decodificador Tight. A correção é a conferência
   `rx + rw > client->width || ry + rh > client->height`, que rejeita
   retângulo maior que o framebuffer. Toca `src/libvncclient/tight.c`.
+
+Desde 2026-12-19, mais três:
+
+- **GHSA-q4cx-772p-wppx** (`f4c87964`, advisory de 17/12, ainda sem
+  CVE) — estouro de inteiro na geometria do retângulo UltraZip, que leva a
+  escrita por ponteiro nulo. Um servidor malicioso derruba o app inteiro,
+  porque o VNC roda no processo principal. Toca `src/libvncclient/ultra.c`.
+- **`ce30cef7`** — confere o tamanho do sub-tile cru do ZRLE antes de
+  copiar. Endurecimento sem advisory, do mesmo tipo das outras. Toca
+  `src/libvncclient/zrle.c`.
+- **`eb17538d`** — confere o retorno do `inflate()` do ExtendedClipboard
+  (dado vindo do servidor). Toca `src/libvncclient/rfbclient.c` e o
+  equivalente do lado servidor, `src/libvncserver/rfbserver.c`, que vem
+  junto por ser o mesmo commit e não é compilado no nosso uso.
+
+O `8783602c`, da mesma leva, fica de fora: corrige um caminho de 8/16 bpp
+que o app não usa (pede sempre 32 bpp).
 
 Uma quarta CVE (**CVE-2026-32854**, NULL deref nos handlers de proxy do
 httpd) fica de fora de propósito: é do lado SERVIDOR do LibVNCServer, e

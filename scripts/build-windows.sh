@@ -107,7 +107,7 @@ fi
 #     Um carimbo evita recompilar quando nada mudou.
 VNC_VERSAO=0.9.15
 VNC_SHA256=62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7
-VNC_PATCHES="009008e2 5b270544 540332be"
+VNC_PATCHES="009008e2 5b270544 540332be f4c87964 ce30cef7 eb17538d"
 carimboVNC="$SYSROOT/.libvncclient-patcheado"
 querVNC="$VNC_VERSAO $VNC_PATCHES $(cat flatpak/patches/libvncserver/*.patch | sha256sum | cut -c1-16)"
 if [ "$(cat "$carimboVNC" 2>/dev/null)" != "$querVNC" ]; then
