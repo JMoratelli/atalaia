@@ -249,9 +249,41 @@
   anterior às falhas, então "estamos na versão mais nova" e "estamos sem
   as correções" eram verdade ao mesmo tempo.
 
-  - **Última checagem: 2026-11-07** (pedida, fora do ciclo). Próxima: a
-    partir de 2026-12-07. Três achados que pediam providência; os dois
-    primeiros resolvidos na 2.9.2, o do FreeRDP esperando a 3.33.1:
+  - **Última checagem: 2026-12-19.** Próxima: a partir de 2027-01-19.
+    Nada atualizado ainda: tudo abaixo espera o ok.
+    - **[PEDE PROVIDÊNCIA] FreeRDP 3.32.2 → 3.34.2** (Flatpak e sysroot
+      Windows). ~70 advisories desde 20/10, sem CVE ainda (só GHSA), todos
+      corrigidos até a 3.34.0; vários no caminho que usamos: OpaqueRect
+      com escrita fora do bitmap (GHSA-2hm9-2h5q-x525, alta), Progressive
+      sem limite de memória (GHSA-v7hr-xh82-79p7, alta), cache de pincel
+      (use-after-free), PatBlt nulo, enchimento FIPS 7 bytes além do
+      buffer (oferecemos `ENCRYPTION_METHOD_FIPS`), tiles RFX/Progressive,
+      PNG do clipboard. 3.34.0 tinha segfault no redirecionamento de
+      servidor, corrigido na 3.34.2; 3.35.0 (18/12) é de funcionalidades,
+      esperar. O MSYS2 já serve a 3.34.2-1, mas renovar o sysroot traz
+      OpenSSL 4.1.1 junto (hoje 3.6.5, ramo em fim de vida) — salto
+      grande, pede teste em host real.
+    - **libvncclient**: 0.9.15 segue a última release; advisory novo do
+      lado cliente GHSA-q4cx-772p-wppx (17/12, UltraZip, servidor
+      malicioso derruba o app inteiro — o VNC roda no processo
+      principal), commit `f4c87964`; mais `ce30cef7` (ZRLE) e `eb17538d`
+      (ExtendedClipboard). Os três aplicam limpo sobre os nossos patches.
+    - **Gio**: sem tag depois da v0.10.3. Cherry-picks pequenos que valem:
+      `1ee768201e` (fechar janela invalidada de outra goroutine travava a
+      thread — caso da janela destacada), `140e82ce98` (clipboard grande
+      truncado no Wayland), `e415f05335` (`wl_display_cancel_read` no erro
+      de flush). Para o rebase: `66fc2b135a`/`84cf1a3e7e` tornam o nosso
+      patch de decoração dispensável; `20998f2d0b` (`WriteCmd.Sensitive`)
+      serviria ao cofre.
+    - **Go**: manifesto em 1.27.3; 1.27.5 (08/12) fecha só itens baixos do
+      lado cliente. **x/crypto 0.62** sem vuln que nos pegue, MAS a 0.59
+      REMOVEU ssh-dss: testar contra PDVs antigos antes de subir. x/net
+      0.65 e pkg/sftp 1.13.13 baratos. vt10x sem commit desde 2022.
+    - Runtime 25.08 segue recebendo correções pelo `flatpak update`; o
+      SDK local está em 25.08.20, atualizar antes do próximo build.
+  - Checagem de 2026-11-07 (pedida, fora do ciclo). Três achados que
+    pediam providência; os dois primeiros resolvidos na 2.9.2, o do
+    FreeRDP esperando a 3.33.1:
     - **[RESOLVIDO na 2.9.2: passo 1b do build-windows.sh] O instalador
       do Windows NÃO tinha os patches de CVE do libvncclient.** Os
       patches de `flatpak/patches/libvncserver/` só entravam no Flatpak;
