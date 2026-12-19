@@ -84,3 +84,24 @@ Bugs do próprio vt10x achados de passagem, corrigidos no mesmo patch:
   linha 0 ficava sem limpar.
 - `parse` fazia `t.logf("%q", string(c))` por rune, alocando a string
   mesmo sem logger; agora só com `DebugLogger`.
+
+## Quarta rodada (2026-12-19): prompt longe depois do nano
+
+Sintoma: editar um arquivo no nano e sair deixava um espaço vazio
+enorme — o prompt reaparecia dezenas de linhas abaixo do comando. Casos
+em `acessos_test.go` (`TestSairDoEditorVoltaOndeEstava`,
+`TestRmcupNaTelaPrincipalNaoTroca`).
+
+- **Cursor salvo por tela.** O vt10x tinha UMA posição salva
+  (`curSaved`). O ncurses do nano salva o cursor dentro da tela
+  alternativa a cada rolagem (`ESC 7`, `CSI 2;28 r`, `ESC 8`), e o
+  `CSI ?1049l` da saída devolvia essa posição, a do rodapé do editor, e
+  não a de antes dele. Agora `State.salvo [2]cursorSalvo` guarda uma por
+  tela, como o xterm e o st; `saveCursor`/`restoreCursor` escolhem pela
+  tela ativa, e o `?1049h` salva ANTES de trocar (na principal) e o
+  `?1049l` devolve DEPOIS de voltar.
+- **Troca só quando muda de estado.** A condição era `!set || !alt`:
+  um `?1049l` (ou `?47l`) recebido já na tela principal ia PARA a
+  alternativa. Virou `set != alt`, como no st.
+- `reset()` zera as duas posições salvas (antes salvava só a da tela
+  atual, e com o conjunto de caracteres de antes do reset).

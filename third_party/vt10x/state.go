@@ -121,7 +121,7 @@ type State struct {
 	altLines      []line
 	dirty         []bool // line dirtiness
 	anydirty      bool
-	cur, curSaved Cursor
+	cur           Cursor
 	top, bottom   int // scroll limits
 	mode          ModeFlag
 	state         parseState
@@ -142,11 +142,16 @@ type State struct {
 	// linha), qual está ativo (SO/SI) e qual o próximo ESC ( / ESC )
 	// vai definir. DECSC/DECRC guardam e devolvem os dois junto com o
 	// cursor, como o xterm.
-	trantbl      [2]bool
-	charset      int
-	charsetAlvo  int
-	trantblSaved [2]bool
-	charsetSaved int
+	trantbl     [2]bool
+	charset     int
+	charsetAlvo int
+	// patch acessos: o que o DECSC guarda, UMA POSIÇÃO POR TELA (0 =
+	// principal, 1 = alternativa), como o xterm e o st. Era um campo só:
+	// o nano salva o cursor dentro da tela alternativa a cada rolagem
+	// (DECSC em volta do DECSTBM), e ao sair (CSI ?1049l) o cursor
+	// voltava para essa posição em vez da de antes do editor — o prompt
+	// reaparecia dezenas de linhas abaixo, com a tela vazia no meio.
+	salvo [2]cursorSalvo
 	// ultimoChar é o último caractere gráfico escrito, para o REP (CSI b).
 	ultimoChar rune
 	// cursorStyle é o que o DECSCUSR pediu (ver as constantes Cursor*).
@@ -325,14 +330,29 @@ func (t *State) resetChanges() {
 	t.changed = 0
 }
 
+// cursorSalvo é o que o DECSC guarda e o DECRC devolve (patch acessos).
+type cursorSalvo struct {
+	cur     Cursor
+	trantbl [2]bool
+	charset int
+}
+
+// telaAtual: 0 = principal, 1 = alternativa — índice de State.salvo.
+func (t *State) telaAtual() int {
+	if t.mode&ModeAltScreen != 0 {
+		return 1
+	}
+	return 0
+}
+
 func (t *State) saveCursor() {
-	t.curSaved = t.cur
-	t.trantblSaved, t.charsetSaved = t.trantbl, t.charset
+	t.salvo[t.telaAtual()] = cursorSalvo{cur: t.cur, trantbl: t.trantbl, charset: t.charset}
 }
 
 func (t *State) restoreCursor() {
-	t.cur = t.curSaved
-	t.trantbl, t.charset = t.trantblSaved, t.charsetSaved
+	s := t.salvo[t.telaAtual()]
+	t.cur = s.cur
+	t.trantbl, t.charset = s.trantbl, s.charset
 	t.aplicarCharset()
 	t.moveTo(t.cur.X, t.cur.Y)
 }
@@ -426,7 +446,9 @@ func (t *State) defaultCursor() Cursor {
 
 func (t *State) reset() {
 	t.cur = t.defaultCursor()
-	t.saveCursor()
+	// patch acessos: as duas telas voltam ao cursor padrão (era só a
+	// atual, e com o conjunto de caracteres de ANTES do reset).
+	t.salvo = [2]cursorSalvo{{cur: t.cur}, {cur: t.cur}}
 	for i := range t.tabs {
 		t.tabs[i] = false
 	}
@@ -712,17 +734,25 @@ func (t *State) setMode(priv bool, set bool, args []int) {
 				t.modMode(set, ModeBracketPaste)
 			case 1049, // = 1047 and 1048
 				47, 1047:
+				// patch acessos: o 1049 salva o cursor na tela de onde
+				// SAI e o devolve na tela para onde VOLTA — antes salvava
+				// já trocado, na mesma posição que o editor sobrescrevia.
+				// E a troca só acontece quando muda de estado: o
+				// `!set || !alt` de antes fazia um ?1049l recebido na tela
+				// principal ir PARA a alternativa.
+				if a == 1049 && set {
+					t.saveCursor()
+				}
 				alt := t.mode&ModeAltScreen != 0
 				if alt {
 					t.clear(0, 0, t.cols-1, t.rows-1)
 				}
-				if !set || !alt {
+				if set != alt {
 					t.swapScreen()
 				}
-				if a != 1049 {
-					break
+				if a == 1049 && !set {
+					t.restoreCursor()
 				}
-				fallthrough
 			case 1048:
 				if set {
 					t.saveCursor()

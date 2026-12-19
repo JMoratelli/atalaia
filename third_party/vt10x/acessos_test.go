@@ -143,3 +143,55 @@ func TestDECSCUSR(t *testing.T) {
 		t.Fatalf("estilo padrão: %d", st.CursorStyle())
 	}
 }
+
+// O nano (ncurses) salva o cursor DENTRO da tela alternativa a cada
+// rolagem: DECSC, troca a região de rolagem, DECRC. A sequência abaixo é
+// a de uma captura real do nano 9 em 100x30. Com uma posição salva só,
+// sair do editor levava o cursor para a linha 26 e o prompt reaparecia
+// depois de 23 linhas vazias.
+func TestSairDoEditorVoltaOndeEstava(t *testing.T) {
+	st, _ := novoTeste(100, 30)
+	escrever(st, "linha antiga\r\n$ nano texto.txt\r\n")
+	antes := st.cur
+	escrever(st, "\x1b[?1049h\x1b[1;30r\x1b[2J\x1b[1;1Htopo do nano")
+	escrever(st, "\x1b[27;1H\x1b7\x1b[2;28r\x1b8\x1b[28d\n\x1b[1;30r")
+	escrever(st, "\x1b[30;1H\x1b[?1049l\r")
+	if st.mode&ModeAltScreen != 0 {
+		t.Fatal("ficou na tela alternativa")
+	}
+	if st.cur.Y != antes.Y || st.cur.X != 0 {
+		t.Fatalf("cursor em (%d,%d), esperado (0,%d)", st.cur.X, st.cur.Y, antes.Y)
+	}
+	if got := linha(st, 1); got != "$ nano texto.txt" {
+		t.Fatalf("tela principal perdida: %q", got)
+	}
+	// DECSC/DECRC na própria tela principal continuam valendo
+	escrever(st, "\x1b[5;7H\x1b7\x1b[1;1H\x1b8")
+	if st.cur.Y != 4 || st.cur.X != 6 {
+		t.Fatalf("DECRC na principal: (%d,%d)", st.cur.X, st.cur.Y)
+	}
+}
+
+// Um ?1049l recebido na tela principal (programa que manda o rmcup duas
+// vezes, ou sem ter mandado o smcup) não pode levar PARA a alternativa —
+// a tela sumia e o que viesse depois ia para um buffer escondido.
+func TestRmcupNaTelaPrincipalNaoTroca(t *testing.T) {
+	st, _ := novoTeste(20, 4)
+	escrever(st, "abc\r\n")
+	escrever(st, "\x1b[?1049l")
+	if st.mode&ModeAltScreen != 0 {
+		t.Fatal("?1049l na principal trocou de tela")
+	}
+	if got := linha(st, 0); got != "abc" {
+		t.Fatalf("conteúdo: %q", got)
+	}
+	// e o par de 47 (sem cursor) também só troca quando muda de estado
+	escrever(st, "\x1b[?47h\x1b[?47h")
+	if st.mode&ModeAltScreen == 0 {
+		t.Fatal("?47h não foi para a alternativa")
+	}
+	escrever(st, "\x1b[?47l\x1b[?47l")
+	if st.mode&ModeAltScreen != 0 || linha(st, 0) != "abc" {
+		t.Fatalf("?47l duas vezes: alt=%v %q", st.mode&ModeAltScreen != 0, linha(st, 0))
+	}
+}
