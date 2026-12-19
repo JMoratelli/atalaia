@@ -45,6 +45,20 @@ type tabBar struct {
 	selectBtn []widget.Clickable
 	closeBtn  []widget.Clickable
 	idx       int
+
+	// Arrastar para reordenar: apertar numa aba e arrastar leva a aba
+	// junto, e ela troca de lugar com a vizinha quando o cursor passa do
+	// meio dela. arrasto é o índice ATUAL da aba levada e pressX, onde o
+	// botão desceu; reordenando só liga depois de passar do limiar, para
+	// um clique com a mão tremida continuar sendo clique. Os Clickables
+	// ficam com a POSIÇÃO, e não com a aba: o Gio entrega os eventos pelo
+	// endereço deles, e trocá-los no meio de um aperto deixaria o clique
+	// preso na aba errada.
+	segurando    bool
+	reordenando  bool
+	arrasto      int
+	pressX       float32
+	fimReordenar time.Time
 }
 
 // Rolagem da tira: UM passo por gesto.
@@ -57,6 +71,12 @@ type tabBar struct {
 const (
 	passoRolagem     = 8                      // pixels que já valem um passo
 	intervaloRolagem = 140 * time.Millisecond // uma aba por gesto
+
+	// limiarArrasto: quanto o ponteiro anda, apertado, antes de virar
+	// arrasto. folgaCliqueArrasto: depois de soltar uma aba arrastada, o
+	// clique que o Clickable dela ainda entrega não conta.
+	limiarArrasto      = unit.Dp(8)
+	folgaCliqueArrasto = 300 * time.Millisecond
 )
 
 func newTabBar(tabs []Tab) *tabBar {
@@ -176,17 +196,82 @@ func (b *tabBar) indiceDe(t Tab) int {
 }
 
 func (b *tabBar) update(gtx layout.Context) {
+	// Aba arrastada: o soltar chega aos Clickables como clique. O da aba
+	// (escolher) e, pior, o do X (fechar) não podem valer — o X fecharia a
+	// aba que se acabou de pôr no lugar.
+	arrastou := b.reordenando || time.Since(b.fimReordenar) < folgaCliqueArrasto
 	for i := range b.tabs {
-		if b.selectBtn[i].Clicked(gtx) {
+		if b.selectBtn[i].Clicked(gtx) && !arrastou {
 			b.idx = i
 		}
 	}
 	for i := range b.tabs {
-		if !b.tabs[i].Pinned() && b.closeBtn[i].Clicked(gtx) {
+		if !b.tabs[i].Pinned() && b.closeBtn[i].Clicked(gtx) && !arrastou {
 			b.fechar(i)
 			break // as fatias mudaram de tamanho; o resto espera o próximo frame
 		}
 	}
+}
+
+// arrastar leva a aba segura até a coordenada x da tira: liga o modo de
+// reordenar depois do limiar e troca a aba de lugar com a vizinha a cada
+// meio de aba que o cursor cruza. A aba fixa (Painel) não sai do começo e
+// ninguém passa à frente dela.
+func (b *tabBar) arrastar(x, limiar float32) {
+	if !b.segurando || b.arrasto <= 0 || b.arrasto >= len(b.tabs) || len(b.largurasAba) != len(b.tabs) {
+		return
+	}
+	if !b.reordenando {
+		if d := x - b.pressX; d > -limiar && d < limiar {
+			return
+		}
+		b.reordenando = true
+		b.idx = b.arrasto // como no navegador: a aba levada é a que fica à vista
+	}
+	for {
+		i := b.arrasto
+		ini := 0
+		for _, w := range b.largurasAba[:i] {
+			ini += w
+		}
+		if i+1 < len(b.tabs) {
+			meio := ini + b.largurasAba[i] + b.largurasAba[i+1]/2
+			if x > float32(meio) {
+				b.trocar(i, i+1)
+				continue
+			}
+		}
+		if i-1 >= 0 && !b.tabs[i-1].Pinned() {
+			meio := ini - b.largurasAba[i-1] + b.largurasAba[i-1]/2
+			if x < float32(meio) {
+				b.trocar(i, i-1)
+				continue
+			}
+		}
+		return
+	}
+}
+
+// trocar põe a aba levada (i) no lugar de j. Só as abas e as larguras
+// trocam; os Clickables ficam com a posição (ver o campo segurando).
+func (b *tabBar) trocar(i, j int) {
+	b.tabs[i], b.tabs[j] = b.tabs[j], b.tabs[i]
+	b.largurasAba[i], b.largurasAba[j] = b.largurasAba[j], b.largurasAba[i]
+	switch b.idx {
+	case i:
+		b.idx = j
+	case j:
+		b.idx = i
+	}
+	b.arrasto = j
+}
+
+// soltar encerra o arrasto (botão solto ou ponteiro cancelado).
+func (b *tabBar) soltar() {
+	if b.reordenando {
+		b.fimReordenar = time.Now()
+	}
+	b.segurando, b.reordenando = false, false
 }
 
 // layout desenha a tira de abas na altura toda do topo, com as abas
@@ -229,10 +314,14 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 	}
 	dims := layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx, children...)
 
-	// Rolagem do mouse e clique do meio: o alvo cobre a tira toda, mas
-	// deixa o evento passar (PassOp) para o arrastar da janela por baixo.
+	// Rolagem do mouse, clique do meio e arrastar para reordenar: o alvo
+	// cobre a tira toda, mas deixa o evento passar (PassOp) para as abas e
+	// para o arrastar da janela por baixo.
 	pass := pointer.PassOp{}.Push(gtx.Ops)
 	area := clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, h)}.Push(gtx.Ops)
+	if b.reordenando {
+		pointer.CursorGrabbing.Add(gtx.Ops)
+	}
 	event.Op(gtx.Ops, b.tagRolagem)
 	area.Pop()
 	pass.Pop()
@@ -349,7 +438,7 @@ func (b *tabBar) rolagem(gtx layout.Context) {
 	for {
 		ev, ok := gtx.Source.Event(pointer.Filter{
 			Target:  b.tagRolagem,
-			Kinds:   pointer.Scroll | pointer.Press,
+			Kinds:   pointer.Scroll | pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel,
 			ScrollY: pointer.ScrollRange{Min: -1000, Max: 1000},
 		})
 		if !ok {
@@ -362,9 +451,23 @@ func (b *tabBar) rolagem(gtx layout.Context) {
 		// clique do MEIO na tira fecha a aba sob o cursor — mesmo gesto do
 		// navegador, e o que o app original faz.
 		if pe.Kind == pointer.Press && pe.Buttons.Contain(pointer.ButtonTertiary) {
-			if i := b.abaEm(pe.Position.X); i >= 0 {
+			if i := b.abaEm(pe.Position.X); i >= 0 && !b.segurando {
 				b.fechar(i)
 			}
+			continue
+		}
+		switch pe.Kind {
+		case pointer.Press:
+			if i := b.abaEm(pe.Position.X); i >= 0 && pe.Buttons.Contain(pointer.ButtonPrimary) && !b.tabs[i].Pinned() {
+				b.segurando, b.reordenando = true, false
+				b.arrasto, b.pressX = i, pe.Position.X
+			}
+			continue
+		case pointer.Drag:
+			b.arrastar(pe.Position.X, float32(gtx.Dp(limiarArrasto)))
+			continue
+		case pointer.Release, pointer.Cancel:
+			b.soltar()
 			continue
 		}
 		b.acumulado += pe.Scroll.Y
