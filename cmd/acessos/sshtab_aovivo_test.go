@@ -67,7 +67,15 @@ func sshAoVivo(t *testing.T) *sshTab {
 		t.Fatalf("Dial: %v", err)
 	}
 	t.Cleanup(func() { cli.Close() })
+	return terminalSobre(t, cli, "", 80, 24)
+}
 
+// terminalSobre abre a sessão com PTY sobre uma conexão já feita e monta
+// o sshTab em cima dela. comando vazio é o shell de login; senão, o
+// comando roda no lugar dele (é o que o sshd local usa para fugir do
+// shell e do prompt de quem roda o teste).
+func terminalSobre(t *testing.T, cli *ssh.Client, comando string, cols, rows int) *sshTab {
+	t.Helper()
 	sess, err := cli.NewSession()
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
@@ -75,7 +83,7 @@ func sshAoVivo(t *testing.T) *sshTab {
 	t.Cleanup(func() { sess.Close() })
 
 	modos := ssh.TerminalModes{ssh.ECHO: 1, ssh.TTY_OP_ISPEED: 14400, ssh.TTY_OP_OSPEED: 14400}
-	if err := sess.RequestPty("xterm-256color", 24, 80, modos); err != nil {
+	if err := sess.RequestPty("xterm-256color", rows, cols, modos); err != nil {
 		t.Fatalf("RequestPty: %v", err)
 	}
 	entrada, err := sess.StdinPipe()
@@ -91,10 +99,15 @@ func sshAoVivo(t *testing.T) *sshTab {
 	// exercitam teclado (HandleKey) e sessão, nunca Layout — e o shaper
 	// escaneia a fontconfig do sistema inteira (Noto CJK incluso), o que
 	// sozinho já passa de um minuto nesta máquina.
-	tab := &sshTab{cols: 80, rows: 24, corpo: 13, entrada: entrada, sess: sess, cli: cli}
-	tab.term = vt10x.New(vt10x.WithSize(80, 24), vt10x.WithWriter(escritorEntrada{tab}), vt10x.WithScrollback(2000))
+	tab := &sshTab{cols: cols, rows: rows, corpo: 13, entrada: entrada, sess: sess, cli: cli}
+	tab.term = vt10x.New(vt10x.WithSize(cols, rows), vt10x.WithWriter(escritorEntrada{tab}), vt10x.WithScrollback(2000))
 
-	if err := sess.Shell(); err != nil {
+	if comando == "" {
+		err = sess.Shell()
+	} else {
+		err = sess.Start(comando)
+	}
+	if err != nil {
 		t.Fatalf("Shell: %v", err)
 	}
 	go func() {

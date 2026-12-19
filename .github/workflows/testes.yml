@@ -1,0 +1,46 @@
+# Testes a cada push no master e em pull request.
+#
+# Contêiner Arch, e não o Ubuntu do runner: o app liga em FreeRDP 3 e
+# libvncclient por cgo, e o Arch traz as versões atuais (perto do que o
+# Flatpak usa), enquanto o Ubuntu LTS fica muitas versões atrás. Os testes
+# rodam como usuário comum, que é como rodam numa máquina de verdade — os
+# da aba SSH sobem um sshd próprio sem root (ver
+# cmd/acessos/sshdlocal_test.go) e conectam nele, com nano e bash reais.
+#
+# Sem tela: nada aqui precisa de Wayland nem de GPU.
+
+name: testes
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Dependências
+        run: |
+          pacman -Syu --noconfirm --needed git go gcc pkgconf \
+            freerdp libvncserver wayland libxkbcommon libxkbcommon-x11 \
+            libx11 libxcursor libxfixes mesa vulkan-headers \
+            openssh nano sudo
+          useradd -m teste
+
+      - uses: actions/checkout@v4
+
+      - name: Cache do Go
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/teste/.cache/go-build
+            /home/teste/go/pkg/mod
+          key: go-${{ hashFiles('go.sum', 'third_party/gio/go.sum') }}
+
+      - name: Testes
+        run: |
+          chown -R teste: "$GITHUB_WORKSPACE" /home/teste
+          sudo -u teste -H "$GITHUB_WORKSPACE/scripts/testes.sh"
