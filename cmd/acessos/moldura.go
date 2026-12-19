@@ -365,6 +365,16 @@ func contador(gtx layout.Context, th *material.Theme, n string) layout.Dimension
 // Expandir tudo", que são botões e não opções.
 func trilho(gtx layout.Context, n, escolhido int, btns []*widget.Clickable,
 	conteudo func(gtx layout.Context, i int, ativo, hover bool) layout.Dimensions) layout.Dimensions {
+	return trilhoEstilo(gtx, n, escolhido, btns, false, conteudo)
+}
+
+// trilhoEstilo: invertido pinta a opção escolhida com a cor do texto (e o
+// conteúdo dela na cor da página), como o segmentado da central do
+// ChamadoJá. É o jeito de a escolha não se confundir com o hover nem sumir
+// num diálogo branco — o que acontecia quando as duas eram a mesma pílula
+// clara. O hover, aí, é só um véu.
+func trilhoEstilo(gtx layout.Context, n, escolhido int, btns []*widget.Clickable, invertido bool,
+	conteudo func(gtx layout.Context, i int, ativo, hover bool) layout.Dimensions) layout.Dimensions {
 
 	var filhos []layout.FlexChild
 	for i := 0; i < n; i++ {
@@ -378,7 +388,12 @@ func trilho(gtx layout.Context, n, escolhido int, btns []*widget.Clickable,
 				ativo, hover := i == escolhido, btns[i].Hovered()
 				return layout.Stack{}.Layout(gtx,
 					layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-						if ativo || hover {
+						switch {
+						case invertido && ativo:
+							superficie(gtx, gtx.Constraints.Min, tema.Texto, transparente, 8)
+						case invertido && hover:
+							superficie(gtx, gtx.Constraints.Min, tinta(tema.Texto, 0.07), transparente, 8)
+						case ativo || hover:
 							superficie(gtx, gtx.Constraints.Min, tema.Elevado, transparente, 8)
 						}
 						return layout.Dimensions{Size: gtx.Constraints.Min}
@@ -654,43 +669,14 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			// sozinha, com a escala dela (ver desenharOnda)
 			rec := op.Record(o)
 			cor := comAlfa(tema.Texto, traco*float64(a))
-			if !m.deBaixo {
-				paint.FillShape(o, cor, clip.Stroke{Path: hexPath(ct, R), Width: 1.2 * pxDp}.Op())
-				cel.call = rec.Stop()
-				cel.call.Add(o)
-				m.celulas = append(m.celulas, cel)
-				continue
-			}
-			// DISSOLVER: no último trecho antes da borda (d > 0,7), já quase
-			// transparente, o hexágono vai perdendo lados até não sobrar
-			// nenhum. O sorteio de cada lado é fixo (função da posição),
-			// então o desenho não pisca de um quadro para o outro.
-			fx, fy := ct.X/w, 1-ct.Y/h
-			d := float32(math.Sqrt(float64(fx*fx + fy*fy)))
-			chance := min(max((1-d)/0.3, 0), 1)
-			var p clip.Path
-			p.Begin(o)
-			algum := false
-			cel.lados = 0
-			for k := 0; k < 6; k++ {
-				if sorteioLado(c, l, k) >= chance {
-					continue
-				}
-				cel.lados |= 1 << k
-				a0, a1 := math.Pi/3*float64(k), math.Pi/3*float64(k+1)
-				p.MoveTo(f32.Pt(ct.X+R*float32(math.Cos(a0)), ct.Y+R*float32(math.Sin(a0))))
-				p.LineTo(f32.Pt(ct.X+R*float32(math.Cos(a1)), ct.Y+R*float32(math.Sin(a1))))
-				algum = true
-			}
-			lados := p.End()
-			if algum {
-				paint.FillShape(o, cor, clip.Stroke{Path: lados, Width: 1.2 * pxDp}.Op())
-			}
+			// A borda do trecho some só pela tinta (a máscara), com o
+			// hexágono inteiro: até 2026-12-19 os da borda iam perdendo
+			// lados ao acaso ("dissolver"), e as linhas quebradas eram
+			// parte do que ele chamava de quebras no fundo.
+			paint.FillShape(o, cor, clip.Stroke{Path: hexPath(ct, R), Width: 1.2 * pxDp}.Op())
 			cel.call = rec.Stop()
 			cel.call.Add(o)
-			if algum {
-				m.celulas = append(m.celulas, cel)
-			}
+			m.celulas = append(m.celulas, cel)
 		}
 	}
 	m.agruparFaixas(o)
@@ -786,16 +772,6 @@ func fundoCampo(gtx layout.Context, size image.Point, focado bool) {
 		borda = comAlfa(tema.AzulCheio, 0.55)
 	}
 	superficie(gtx, size, tema.Campo, borda, 10)
-}
-
-// sorteioLado devolve um número fixo em [0,1) para o lado k do hexágono
-// (c, l) — o "acaso" do dissolver da malha, sem estado e sem piscar.
-func sorteioLado(c, l, k int) float32 {
-	h := uint32(c)*73856093 ^ uint32(l+16)*19349663 ^ uint32(k)*83492791
-	h ^= h >> 13
-	h *= 0x5bd1e995
-	h ^= h >> 15
-	return float32(h%1000) / 1000
 }
 
 // ------------------------------------------------------------ onda

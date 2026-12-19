@@ -34,10 +34,12 @@ import (
 
 const (
 	// foscoEscala: cada texel cobre foscoEscala×foscoEscala pixels da
-	// janela. O desfoque apaga o detalhe de qualquer jeito; em 1/8 a
-	// imagem de uma janela 1920×1080 tem 33 mil texels e sai em poucos
-	// milissegundos, o bastante para refazer a cada passo de um resize.
-	foscoEscala = 8
+	// janela. Era 1/8 (33 mil texels numa janela 1920×1080), e o degradê
+	// do brilho saía em DEGRAUS: numa linha de 1600 pixels só ~14 tons, faixas
+	// de mais de 100 pixels — as "quebras" do fundo (2026-12-19). Em 1/3,
+	// com o pontilhado ordenado na conversão para 8 bits (pontilhar), o
+	// degradê fica liso, e a imagem ainda sai em poucos milissegundos.
+	foscoEscala = 3
 	// foscoSigma é o raio do desfoque, em pixels da janela.
 	foscoSigma = 22
 )
@@ -131,7 +133,7 @@ func srgbLin(v uint8) float32 { return tabSrgbLin[v] }
 // curva do sRGB é mais íngreme, um degrau vale menos de um nível de 8 bits.
 const degrausLin = 1 << 14
 
-var tabLinSrgb = func() (t [degrausLin + 1]uint8) {
+var tabLinSrgb, tabLinSrgbF = func() (t [degrausLin + 1]uint8, tf [degrausLin + 1]float32) {
 	for i := range t {
 		c := float64(i) / degrausLin
 		if c < 0.0031308 {
@@ -140,9 +142,40 @@ var tabLinSrgb = func() (t [degrausLin + 1]uint8) {
 			c = 1.055*math.Pow(c, 1/2.4) - 0.055
 		}
 		t[i] = uint8(math.Round(c * 255))
+		tf[i] = float32(c * 255)
 	}
 	return
 }()
+
+// bayer4 é a matriz do pontilhado ordenado, já centrada em zero (de -0,47
+// a +0,47 de um nível de 8 bits).
+var bayer4 = func() (m [4][4]float32) {
+	b := [4][4]float32{{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}}
+	for y := range b {
+		for x := range b[y] {
+			m[y][x] = (b[y][x]+0.5)/16 - 0.5
+		}
+	}
+	return
+}()
+
+// pontilhar converte um canal linear para 8 bits sRGB somando o limiar
+// do pontilhado ordenado do texel (i, j): um degradê suave não vira
+// faixas de um tom só, e o ruído é fino demais para se ver.
+func pontilhar(c float32, i, j int) uint8 {
+	if c <= 0 {
+		return 0
+	} else if c >= 1 {
+		return 255
+	}
+	v := tabLinSrgbF[int(c*degrausLin+0.5)] + bayer4[j&3][i&3]
+	if v <= 0 {
+		return 0
+	} else if v >= 255 {
+		return 255
+	}
+	return uint8(v + 0.5)
+}
 
 func linSrgb(c float32) uint8 {
 	if c <= 0 {
@@ -216,9 +249,9 @@ func renderFosco(size image.Point, pxDp float32, topo int) *image.RGBA {
 		for i := range lw {
 			c := buf[j*lw+i]
 			o := img.PixOffset(i, j)
-			img.Pix[o+0] = linSrgb(c.r)
-			img.Pix[o+1] = linSrgb(c.g)
-			img.Pix[o+2] = linSrgb(c.b)
+			img.Pix[o+0] = pontilhar(c.r, i, j)
+			img.Pix[o+1] = pontilhar(c.g, i, j)
+			img.Pix[o+2] = pontilhar(c.b, i, j)
 			img.Pix[o+3] = 255
 		}
 	}
