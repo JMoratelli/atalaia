@@ -105,7 +105,7 @@ type Tema struct {
 	// PainelTinta: a tinta dos cartões GRANDES (os dois lados do SFTP, o
 	// painel do que rodar na execução em massa). No claro, a CardTinta
 	// quase sólida num cartão da altura da janela virava uma parede branca
-	// sobre a folha clara; mais fina, a folha azulada aparece. No escuro é
+	// sobre a folha clara; mais fina, o tom da folha aparece. No escuro é
 	// a própria CardTinta.
 	PainelTinta color.NRGBA
 	// Escuro diz qual paleta é esta: o Gio compõe overlay translúcido
@@ -114,22 +114,29 @@ type Tema struct {
 	Escuro bool
 }
 
+// NEUTROS QUENTES (2026-12-19, pedido dele): todo neutro dos dois temas
+// saiu do cinza-azulado para o oliva quente da central do ChamadoJá
+// (--paper #f4f4ee, --ink-2 #55594f, escuro #14170f/#1c1f1b) com a MESMA
+// luminosidade de antes — matiz em OKLCH de 111° no claro a ~134° no
+// escuro, croma até 0,02 — para não mexer nos contrastes já medidos.
+// Acentos, status, brilho azul, seleção do terminal e paleta ANSI ficam.
 var temaClaro = Tema{
-	Fundo: hex(0xd9e2ee), Cartao: hex(0xffffff), Borda: hex(0xc7cfd8), Borda2: hex(0xacb6c2),
+	Fundo: hex(0xe1e3d5), Cartao: hex(0xffffff), Borda: hex(0xcdcfc4), Borda2: hex(0xb3b7a9),
 	// Sec e Fraco escureceram na revisão de contraste (2026-10-18), no
 	// MESMO tom: Fraco #94a1ad dava 2,6:1 no branco (abaixo do mínimo de
 	// 3 até para dica), e Sec sumia na base da janela, onde o gradiente
 	// é mais escuro (2,4:1). Agora Fraco 3,9:1 e Sec 7,1:1 no Cartao.
-	Texto: hex(0x1b232b), Sec: hex(0x4e5a65), Fraco: hex(0x738494),
-	// O vidro do card deixa passar o tom do fundo, que embaixo é um
-	// azul-acinzentado escuro: o Fraco de antes caía a 1,9:1 ali.
-	// #61717f fica em 3,7:1 no pior card e 4,8:1 no do topo.
-	CardFraco: hex(0x61717f),
+	Texto: hex(0x1e241b), Sec: hex(0x555b4f), Fraco: hex(0x7b8073),
+	// O vidro do card deixa passar o tom do fundo, que embaixo é mais
+	// escuro: o Fraco de antes caía a 1,9:1 ali. O CardFraco fica em
+	// ~3,7:1 no pior card e ~4,8:1 no do topo. (Fraco foi um fio abaixo
+	// do tom convertido: na folha quente dava 2,998:1.)
+	CardFraco: hex(0x6c7164),
 	// Fundo1/Fundo3 são as pontas do gradiente da janela (fundoJanela) —
 	// eram próximos demais (diff de ~40 por canal) e o degradê saía
 	// quase plano num teste real. Vão mais afastados, do jeito
 	// acentuado que o tema escuro já tinha.
-	Fundo1: hex(0xeef2f9), Fundo2: hex(0xd9e2ee), Fundo3: hex(0x9aabc4),
+	Fundo1: hex(0xf2f3eb), Fundo2: hex(0xe1e3d5), Fundo3: hex(0xa8ac9e),
 	Luz1: rgba(0x4c6ef5, 0.10), Luz2: rgba(0x0ca678, 0.07),
 	// Vidro2 (card em repouso) desceu de 0,86 para 0,78: com 0,86 o card
 	// era praticamente branco opaco e o degradê da janela não passava —
@@ -140,28 +147,28 @@ var temaClaro = Tema{
 	// topo do app flutuando, e não mais um vidro cinza à parte. Os alfas
 	// da 2.9.0 (0,90 e 0,70) deixavam a caixa praticamente opaca, e ela
 	// tem de continuar lendo como vidro sobre o desktop (2.9.1).
-	BuscaVidro: rgba(0xd9e1ec, 0.84), BuscaFosco: rgba(0xd9e1ec, 0.56),
+	BuscaVidro: rgba(0xe0e2d5, 0.84), BuscaFosco: rgba(0xe0e2d5, 0.56),
 	// Borda do card em repouso: era 11%, quase se perdia contra o fundo —
 	// ver o relato de bordas "dissolvendo" no tema claro.
-	LuzB:  rgba(0x11161a, 0.17),
-	Barra: rgba(0xe8edf3, 0.86),
+	LuzB:  rgba(0x131611, 0.17),
+	Barra: rgba(0xecede6, 0.86),
 	// BarraFosca: a mesma barra quando o fundo desfocado vai por baixo
 	// (faixaFosca) — o que atravessa é só cor, então afina um pouco.
-	BarraFosca: rgba(0xe8edf3, 0.78),
+	BarraFosca: rgba(0xecede6, 0.78),
 	HeroLuz1:   rgba(0x748ffc, 0.30), HeroLuz2: rgba(0x38d9a9, 0.20),
-	Topo1: hex(0xf2f5f9), Topo2: hex(0xe6ecf3),
+	Topo1: hex(0xf5f5f0), Topo2: hex(0xebece4),
 	// A faixa de janela (minimizar/maximizar/fechar) é MAIS ESCURA que a
 	// tira de abas de propósito: são duas faixas coladas, e sem diferença
 	// de tom elas viram um bloco só com um degrau de cor no meio sem
 	// explicação. Aqui a hierarquia fica: janela (mais escura) > abas >
 	// conteúdo.
-	Titulo1: hex(0xdbe3ee), Titulo2: hex(0xcbd6e4), TituloBorda: rgba(0x11161a, 0.22),
-	Abas1: hex(0xf5f8fc), Abas2: hex(0xeaf0f7),
-	TopoTxt: hex(0x11161a), TopoSec: hex(0x4e5a65),
+	Titulo1: hex(0xe2e4d7), Titulo2: hex(0xd4d7c8), TituloBorda: rgba(0x131611, 0.22),
+	Abas1: hex(0xf8f8f3), Abas2: hex(0xeff0e8),
+	TopoTxt: hex(0x131611), TopoSec: hex(0x555b4f),
 	// Sobre cromo CLARO quem modula é PRETO translúcido — branco sobre
 	// barra clara resolve para a própria cor da barra e some (tema.py).
-	Vidro: rgba(0x11161a, 0.05), VidroH: rgba(0x11161a, 0.11), VidroB: rgba(0x11161a, 0.12),
-	Palco: hex(0x0b0f14),
+	Vidro: rgba(0x131611, 0.05), VidroH: rgba(0x131611, 0.11), VidroB: rgba(0x131611, 0.12),
+	Palco: hex(0x0c100b),
 	// Terminal claro: branco cheio (mesmo valor de Cartao, de propósito —
 	// é a "proposta A" aprovada), sem o vidro translúcido do resto da UI,
 	// que ficaria ilegível em cima de texto de shell. Paleta ANSI e
@@ -169,7 +176,7 @@ var temaClaro = Tema{
 	// com o alfa tirado: branco (15) deixa de ser #ffffff (some no
 	// fundo), e o amarelo (3/11) — o pior caso de contraste em terminal
 	// claro — escurece bem mais que o resto.
-	TermBg: hex(0xffffff), TermFg: hex(0x1b232b),
+	TermBg: hex(0xffffff), TermFg: hex(0x1e241b),
 	TermSel: hex(0xd8dffd), // = Azul a ~22% sobre branco, pré-calculado (sem alfa em tempo de desenho)
 	Ansi: [16]color.NRGBA{
 		hex(0x383f47), hex(0xc2334a), hex(0x128a63), hex(0xa87909),
@@ -178,46 +185,46 @@ var temaClaro = Tema{
 		hex(0x4c6ef5), hex(0x9a5fdb), hex(0x159aa0), hex(0xcfd6dc),
 	},
 	// Hover era #eef2f5: 1,1:1 contra o Cartao, e o item do menu sob o
-	// mouse mal mudava. #e6ecf4 marca sem virar seleção.
-	Hover: hex(0xe6ecf4), Campo: hex(0xf3f6fa),
+	// mouse mal mudava. Um degrau mais fundo marca sem virar seleção.
+	Hover: hex(0xebece3), Campo: hex(0xf6f6f1),
 	OkBg: hex(0xdcf5ec), OkFg: hex(0x0a735d),
 	ErroBg: hex(0xfde4e4), ErroFg: hex(0xb02a37), ErroH: hex(0x8d1f2a),
 	AtencaoBg: hex(0xfdf1d8), AtencaoFg: hex(0x8a5a00),
 	Azul: hex(0x4c6ef5), AzulH: hex(0x3b5bdb), Verde: hex(0x0ca678), Roxo: hex(0x6b40d0),
 	AzulCheio: hex(0x4c6ef5), AzulCheioH: hex(0x3b5bdb),
 	AzulFraco: rgba(0x4c6ef5, 0.13), VerdeFraco: rgba(0x0ca678, 0.13), RoxoFraco: rgba(0x6b40d0, 0.13),
-	Hero1: hex(0x171c22), Hero2: hex(0x2b3a4a), HeroTxt: hex(0xffffff),
+	Hero1: hex(0x191d16), Hero2: hex(0x353b30), HeroTxt: hex(0xffffff),
 	// O hero é escuro NOS DOIS temas (é ele que ancora a página), então o
 	// texto secundário dele tem que vir da paleta ESCURA. Usar o topo_sec
 	// do tema claro (#5b6976) sobre um hero quase preto é o mesmo erro da
 	// "faixa preta acidental" que a skill descreve, só que invertido.
-	HeroSec: hex(0x9aa6b2),
-	Moldura: hex(0xd9e1ec), MolduraLinha: hex(0xc3cdd9), Pagina: hex(0xedf1f6),
-	Contorno: hex(0x9faab8),
+	HeroSec: hex(0xa3a699),
+	Moldura: hex(0xe0e2d5), MolduraLinha: hex(0xcbcebf), Pagina: hex(0xf0f1eb),
+	Contorno: hex(0xa7ab9d),
 	Brilho:   rgba(0x4263eb, 0.15), BrilhoVeu: rgba(0xffffff, 0.55),
-	Elevado: hex(0xffffff), Afundado: hex(0xdfe5ee),
+	Elevado: hex(0xffffff), Afundado: hex(0xe4e6db),
 	// Mais opaco e com borda mais firme que na primeira versão da 2.9:
 	// no claro os cards liam "sem peso", quase da cor da folha.
-	CardTinta: rgba(0xffffff, 0.90), CardTintaH: rgba(0xffffff, 1.0), CardBorda: hex(0xc9d2dd),
-	Flutuante: hex(0xffffff), FlutuanteBorda: hex(0xd3dae3),
+	CardTinta: rgba(0xffffff, 0.90), CardTintaH: rgba(0xffffff, 1.0), CardBorda: hex(0xd0d3c5),
+	Flutuante: hex(0xffffff), FlutuanteBorda: hex(0xd9dbd0),
 	PainelTinta: rgba(0xffffff, 0.58),
 	Escuro:      false,
 }
 
 var temaEscuro = Tema{
-	Fundo: hex(0x10141a), Cartao: hex(0x171b21), Borda: hex(0x242a32), Borda2: hex(0x333b45),
+	Fundo: hex(0x11150f), Cartao: hex(0x181c16), Borda: hex(0x262b23), Borda2: hex(0x373d32),
 	// Revisão de contraste (2026-10-18): Sec e Fraco um degrau mais
 	// claros. O pior caso é texto sobre um card que está em cima de uma
 	// faixa diagonal do fundo — ali o Sec antigo dava 2,8:1.
-	Texto: hex(0xd6dde5), Sec: hex(0x9eaab6), Fraco: hex(0x75838e),
+	Texto: hex(0xdcddd3), Sec: hex(0xa7aa9d), Fraco: hex(0x7e8376),
 	// Fraco foi calibrado contra Fundo (quase preto). O preenchimento
 	// translúcido do card (Vidro2/Vidro3) sai mais claro que a conta em
 	// sRGB prevê — o Gio compõe em linear, mesmo aviso do Luz1/Luz2 mais
 	// abaixo — e Fraco quase desaparecia em cima dele, pior ainda no
 	// hover/selecionado (Vidro3, translúcido a mais ainda). CardFraco é
 	// um degrau mais claro, só pra texto que fica sobre o card.
-	CardFraco: hex(0x9da7b2),
-	Fundo1:    hex(0x1a212b), Fundo2: hex(0x10141a), Fundo3: hex(0x080b0f),
+	CardFraco: hex(0xa4a89a),
+	Fundo1:    hex(0x1d2319), Fundo2: hex(0x11150f), Fundo3: hex(0x090c08),
 	// As luzes vão bem abaixo do alfa do tema.py (0.16/0.10 lá). O Gio
 	// compõe em espaço LINEAR, o GTK/cairo em sRGB: a mesma rgba() sobre
 	// um fundo quase preto sai bem mais forte aqui. Uma primeira redução
@@ -231,21 +238,20 @@ var temaEscuro = Tema{
 	// contraste do texto secundário em cima do card.
 	Vidro1: rgba(0xffffff, 0.045), Vidro2: rgba(0xffffff, 0.075), Vidro3: rgba(0xffffff, 0.13),
 	VidroTinta: rgba(0xffffff, 0.030), VidroTintaH: rgba(0xffffff, 0.075),
-	BuscaVidro: rgba(0x0b0e13, 0.74), BuscaFosco: rgba(0x0b0e13, 0.46),
+	BuscaVidro: rgba(0x0c0f0a, 0.74), BuscaFosco: rgba(0x0c0f0a, 0.46),
 	// A borda do card em repouso era branco puro translúcido — sobre fundo
 	// quase preto isso lê como BRILHO, não como borda de material. Um
-	// azul-acinzentado neutro em vez de branco resolve isso sem mudar o
-	// matiz frio do resto da paleta escura.
-	LuzB:       rgba(0x8fa0b8, 0.16),
-	Barra:      rgba(0x10141a, 0.86),
-	BarraFosca: rgba(0x10141a, 0.76),
+	// cinza no matiz do resto da paleta escura em vez de branco resolve.
+	LuzB:       rgba(0x9da193, 0.16),
+	Barra:      rgba(0x11150f, 0.86),
+	BarraFosca: rgba(0x11150f, 0.76),
 	HeroLuz1:   rgba(0x748ffc, 0.13), HeroLuz2: rgba(0x38d9a9, 0.08),
-	Topo1: hex(0x080a0d), Topo2: hex(0x12171d),
-	Titulo1: hex(0x0e131b), Titulo2: hex(0x03050a), TituloBorda: rgba(0x000000, 0.75),
-	Abas1: hex(0x18202b), Abas2: hex(0x1e2733),
-	TopoTxt: hex(0xffffff), TopoSec: hex(0x9aa6b2),
+	Topo1: hex(0x080b08), Topo2: hex(0x141812),
+	Titulo1: hex(0x0f150d), Titulo2: hex(0x030602), TituloBorda: rgba(0x000000, 0.75),
+	Abas1: hex(0x1c2218), Abas2: hex(0x23291f),
+	TopoTxt: hex(0xffffff), TopoSec: hex(0xa3a699),
 	Vidro: rgba(0xffffff, 0.06), VidroH: rgba(0xffffff, 0.13), VidroB: rgba(0xffffff, 0.10),
-	Palco: hex(0x06080a), TermBg: hex(0x0d1117), TermFg: hex(0xd7dee6),
+	Palco: hex(0x070806), TermBg: hex(0x0e120c), TermFg: hex(0xddded4),
 	// = tema.Azul (0x748ffc) a 35% sobre TermBg (0x0d1117), pré-calculado
 	// — era isso que a seleção pintava por cima do fundo antes de virar
 	// cor sólida.
@@ -256,22 +262,22 @@ var temaEscuro = Tema{
 		hex(0x5c6570), hex(0xe05561), hex(0x38d9a9), hex(0xe0b458),
 		hex(0x748ffc), hex(0xb197fc), hex(0x3bc9db), hex(0xffffff),
 	},
-	Hover: hex(0x262d36), Campo: hex(0x13171d),
+	Hover: hex(0x292f25), Campo: hex(0x141812),
 	OkBg: hex(0x0d2f28), OkFg: hex(0x4fd1b0),
 	ErroBg: hex(0x341a1e), ErroFg: hex(0xc9414d), ErroH: hex(0xe05561),
 	AtencaoBg: hex(0x332810), AtencaoFg: hex(0xe0b458),
 	Azul: hex(0x748ffc), AzulH: hex(0x91a7ff), Verde: hex(0x38d9a9), Roxo: hex(0xb197fc),
 	AzulCheio: hex(0x4263eb), AzulCheioH: hex(0x4c6ef5),
 	AzulFraco: rgba(0x748ffc, 0.16), VerdeFraco: rgba(0x38d9a9, 0.16), RoxoFraco: rgba(0xb197fc, 0.16),
-	Hero1: hex(0x0b0e12), Hero2: hex(0x1c2733), HeroTxt: hex(0xffffff),
-	HeroSec: hex(0x9aa6b2),
-	Moldura: hex(0x0b0e13), MolduraLinha: hex(0x1d242d), Pagina: hex(0x151a21),
-	Contorno: hex(0x343e4b),
+	Hero1: hex(0x0c0f0b), Hero2: hex(0x22281e), HeroTxt: hex(0xffffff),
+	HeroSec: hex(0xa3a699),
+	Moldura: hex(0x0c0f0a), MolduraLinha: hex(0x20261c), Pagina: hex(0x171b14),
+	Contorno: hex(0x3a3f34),
 	Brilho:   rgba(0x4263eb, 0.13), BrilhoVeu: transparente,
-	Elevado: hex(0x2a323d), Afundado: hex(0x11161c),
-	CardTinta: rgba(0x1e242d, 0.74), CardTintaH: rgba(0x1c222a, 0.96), CardBorda: hex(0x29313b),
-	Flutuante: hex(0x1c222a), FlutuanteBorda: hex(0x2e3640),
-	PainelTinta: rgba(0x1e242d, 0.74),
+	Elevado: hex(0x2e3429), Afundado: hex(0x131711),
+	CardTinta: rgba(0x20261c, 0.74), CardTintaH: rgba(0x1e231b, 0.96), CardBorda: hex(0x2d3328),
+	Flutuante: hex(0x1e231b), FlutuanteBorda: hex(0x32382d),
+	PainelTinta: rgba(0x20261c, 0.74),
 	Escuro:      true,
 }
 

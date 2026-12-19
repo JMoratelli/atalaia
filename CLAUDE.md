@@ -286,7 +286,11 @@
   tinta, com o hexágono inteiro (o "dissolver" de lados foi embora), num
   degradê LINEAR de 100% a 0% (`malhaCheia`→`malhaSome`): sem patamar
   esmaecido no meio, e invisível antes de chegar à borda da área dela
-  (pedido dele: "não estender, só aplicar o efeito"). Campo de texto
+  (pedido dele: "não estender, só aplicar o efeito"). Os NEUTROS dos
+  dois temas são os quentes da central (oliva, `--paper` #f4f4ee no
+  claro, #14170f no escuro), não cinza-azulados: cor neutra nova entra
+  nesse matiz (OKLCH ~111° no claro a ~134° no escuro, croma até 0,02);
+  azul é só acento (`Azul`, `AzulCheio`, `Brilho`). Campo de texto
   dentro de cartão ou diálogo é AFUNDADO (`tema.Campo`, um tom abaixo da
   superfície, como o `--sunk` da central); a busca do Painel, que mora na
   folha ao lado dos botões, usa a superfície do cartão. Busca com lupa é
