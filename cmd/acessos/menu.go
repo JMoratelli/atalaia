@@ -1,14 +1,17 @@
 package main
 
 import (
-	"gioui.org/app"
 	"image"
+	"time"
 
+	"gioui.org/app"
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -142,8 +145,45 @@ func layoutMenu(gtx layout.Context, th *material.Theme, janela *app.Window) layo
 		y = 0
 	}
 	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
+	// a entrada da central do ChamadoJá ("pop-in"): desce 4dp e cresce de
+	// 98% enquanto aparece, a partir do canto onde nasceu
+	if p := entradaMenu(gtx, m); p < 1 {
+		s := 0.98 + 0.02*p
+		dy := float32(gtx.Dp(4)) * (1 - p)
+		defer op.Affine(f32.Affine2D{}.Scale(f32.Pt(0, 0), f32.Pt(s, s)).Offset(f32.Pt(0, -dy))).Push(gtx.Ops).Pop()
+		defer paint.PushOpacity(gtx.Ops, p).Pop()
+	}
 	sombra(gtx, dims.Size, 12)
 	superficieCartao(gtx, dims.Size, 12)
 	conteudo.Add(gtx.Ops)
 	return dims
+}
+
+// duracaoMenu: a entrada do menu, mais curta que a do diálogo — ele é
+// pedido de passagem, com o mouse.
+const duracaoMenu = 140 * time.Millisecond
+
+var (
+	menuEntrou   *menuContexto
+	menuEntrouEm time.Time
+)
+
+// entradaMenu é o progresso (0 a 1, saída suave) da entrada do menu m; sem
+// movimento no sistema (movimento.go), 1 de cara.
+func entradaMenu(gtx layout.Context, m *menuContexto) float32 {
+	if m != menuEntrou {
+		menuEntrou, menuEntrouEm = m, gtx.Now
+	}
+	if !movimentoLigado.Load() {
+		return 1
+	}
+	p := float32(gtx.Now.Sub(menuEntrouEm)) / float32(duracaoMenu)
+	if p >= 1 {
+		return 1
+	}
+	gtx.Execute(op.InvalidateCmd{})
+	if p < 0 {
+		p = 0
+	}
+	return 1 - (1-p)*(1-p)*(1-p)
 }

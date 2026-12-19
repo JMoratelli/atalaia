@@ -164,7 +164,7 @@ func layoutModalEm(gtx layout.Context, th *material.Theme, w *app.Window) layout
 					// título e o X no canto, como o diálogo da central
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, negrito(txt(th, fonteTitulo, unit.Sp(17), d.Titulo(), tema.Texto)).Layout),
+							layout.Flexed(1, negrito(txt(th, fonteTitulo, unit.Sp(19), d.Titulo(), tema.Texto)).Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return botaoFecharDialogo(gtx)
 							}),
@@ -189,8 +189,8 @@ func layoutModalEm(gtx layout.Context, th *material.Theme, w *app.Window) layout
 			defer op.Affine(f32.Affine2D{}.Scale(c, f32.Pt(s, s))).Push(gtx.Ops).Pop()
 			defer paint.PushOpacity(gtx.Ops, entra).Pop()
 		}
-		sombraElev(gtx, dims.Size, 14, &elevDialogo)
-		superficieCartao(gtx, dims.Size, 14)
+		sombraElev(gtx, dims.Size, 16, &elevDialogo)
+		superficieCartao(gtx, dims.Size, 16)
 		conteudo.Add(gtx.Ops)
 		return dims
 	})
@@ -234,9 +234,9 @@ var _ = image.Point{}
 // ChamadoJá e da HexagonCall: junto do cartão sólido a vinheta lia como
 // efeito. a: de 0 a 1, para entrar junto com o cartão.
 func veuVinheta(gtx layout.Context, size image.Point, a float32) {
-	alfa := float32(0.34)
+	alfa := float32(0.40)
 	if tema.Escuro {
-		alfa = 0.52
+		alfa = 0.55
 	}
 	paint.FillShape(gtx.Ops, comAlfa(tema.Palco, float64(alfa*a)), clip.Rect{Max: size}.Op())
 }

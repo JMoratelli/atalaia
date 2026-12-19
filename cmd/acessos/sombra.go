@@ -48,9 +48,13 @@ var (
 	// No claro a sombra subiu na 2.9.2 (0,15 e 0,26 antes): sobre a
 	// folha quase branca ela sumia, e os cartões brancos pareciam chapados
 	// na página.
+	//
+	// Desde 2026-12-19 (superfícies chapadas, ver o CLAUDE.md) o cartão tem
+	// borda de 1px, e a sombra volta a ser suave como a da central do
+	// ChamadoJá: quem separa o cartão da página é a borda.
 	elevCard = elevacao{
-		{dy: 1, sigma: 1.5, alfa: 0.20, alfaEscuro: 0.45},
-		{dy: 5, sigma: 6, spread: -3, alfa: 0.34, alfaEscuro: 0.55},
+		{dy: 1, sigma: 1, alfa: 0.06, alfaEscuro: 0.35},
+		{dy: 6, sigma: 10, spread: -6, alfa: 0.14, alfaEscuro: 0.45},
 	}
 	// elevDialogo: diálogos e o cartão do splash, mais altos que tudo.
 	elevDialogo = elevacao{

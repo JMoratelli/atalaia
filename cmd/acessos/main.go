@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"acessos-go/internal/chaveiro"
 	"acessos-go/internal/conexoes"
@@ -26,6 +27,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"gioui.org/x/explorer"
@@ -955,6 +957,11 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 									// a ela, e precisa somar isto.
 									offsetConteudo = image.Pt(larguraLateralAtual, alturaTopoAtual)
 									t := activeTab()
+									// Trocar de aba entra num fade curto, como a troca
+									// de página da central (ver entradaAba).
+									if p := entradaAba(gtx, t); p < 1 {
+										defer paint.PushOpacity(gtx.Ops, 0.35+0.65*p).Pop()
+									}
 									if _, terminal := t.(*sshTab); terminal {
 										// O terminal ganha folha própria, com
 										// canto e borda, recuada da do app. O
@@ -1127,3 +1134,36 @@ func ctrlPressionado() bool { return ctrlDown.Load() }
 // shiftPressionado: o mesmo, para o Shift (Shift+clique marca uma faixa de
 // arquivos no SFTP).
 func shiftPressionado() bool { return shiftDown.Load() }
+
+// duracaoTrocaAba: o fade do conteúdo ao trocar de aba — curto, só para a
+// troca não ser um corte seco (a central do ChamadoJá faz o mesmo entre
+// páginas). Começa de 35% e não do zero: a aba nova aparece na hora, só
+// assenta. Sem movimento no sistema (movimento.go), corte seco.
+const duracaoTrocaAba = 150 * time.Millisecond
+
+var (
+	abaEntrou   Tab
+	abaEntrouEm time.Time
+)
+
+func entradaAba(gtx layout.Context, t Tab) float32 {
+	if t != abaEntrou {
+		primeira := abaEntrou == nil
+		abaEntrou, abaEntrouEm = t, gtx.Now
+		if primeira {
+			abaEntrouEm = gtx.Now.Add(-duracaoTrocaAba) // a abertura do app não anima
+		}
+	}
+	if !movimentoLigado.Load() {
+		return 1
+	}
+	p := float32(gtx.Now.Sub(abaEntrouEm)) / float32(duracaoTrocaAba)
+	if p >= 1 {
+		return 1
+	}
+	gtx.Execute(op.InvalidateCmd{})
+	if p < 0 {
+		p = 0
+	}
+	return 1 - (1-p)*(1-p)
+}

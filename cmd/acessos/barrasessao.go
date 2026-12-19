@@ -206,11 +206,11 @@ func toggleSessao(gtx layout.Context, th *material.Theme, btn *widget.Clickable,
 func segmentado(gtx layout.Context, th *material.Theme, btns []*widget.Clickable,
 	rotulos []string, escolhido int) layout.Dimensions {
 
-	return trilho(gtx, len(rotulos), escolhido, btns, func(gtx layout.Context, i int, ativo, hover bool) layout.Dimensions {
+	return trilhoEstilo(gtx, len(rotulos), escolhido, btns, true, func(gtx layout.Context, i int, ativo, hover bool) layout.Dimensions {
 		cor := tema.Sec
 		f := fonteSansMedia
 		if ativo {
-			cor = tema.Texto
+			cor = tema.Pagina // sobre a pílula invertida (ver trilhoEstilo)
 			f = fonteSans
 			f.Weight = font.SemiBold
 		} else if hover {
