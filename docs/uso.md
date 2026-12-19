@@ -66,8 +66,21 @@ resolução, e as ações daquela sessão:
   janela própria e de tela cheia. Na janela destacada a mesma barra continua
   lá, com o botão de devolver a aba; destacar e devolver não reconectam.
 - **Terminal (SSH):** **Snippets**, que abre a biblioteca de comandos ao lado
-  do terminal (um clique manda o comando para a sessão), e **Reconectar**.
+  do terminal (um clique digita o comando na sessão, sem Enter; o cifrado é
+  aberto pelo cofre na hora), e **Reconectar**.
 - **Arquivos (SFTP):** **Trocar máquina** e **Reconectar**.
+
+Arrastar uma aba ao longo da faixa muda a ordem. Arrastar para fora dela abre a
+sessão numa janela própria, para trabalhar com várias lado a lado: enquanto se
+arrasta aparece uma janela fantasma, e voltar com a aba para a faixa sem soltar
+desiste. O mesmo vale pelo botão no fim da barrinha de qualquer sessão (o
+terminal e o SFTP abrem em janela normal; a tela e o RDP, em tela cheia).
+Destacar e devolver não reconectam.
+
+Com uma tela remota aberta, o teclado vai para ela. Para usar um atalho do
+seu computador (o Print, por exemplo), clique no espaço vazio da faixa de abas
+ou da barrinha: o ícone de teclado da barrinha fica riscado e o teclado volta
+para o sistema. Clicar na tela da sessão, ou no ícone, devolve.
 
 O menu **Teclas** envia combinações que o computador local pegaria para si:
 `Ctrl+Alt+Del`, `Alt+F4`, `Alt+Tab`, `Ctrl+Esc`, `Super`, `Ctrl+Shift+Esc`,

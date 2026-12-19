@@ -67,7 +67,9 @@ Roda no Linux (Flatpak) e no Windows, a partir do mesmo código.
 - **Sessões em abas.** VNC e RDP embutidos, com a imagem ajustada ao tamanho
   da aba; terminal SSH com a biblioteca de comandos ao lado; SFTP com a sua
   máquina de um lado e a remota do outro, arrastando arquivos entre as duas.
-- **RDP em janela própria**, inclusive em tela cheia, sem derrubar a sessão.
+- **Qualquer sessão em janela própria**: arraste a aba para fora da faixa
+  (ou use o botão da barrinha) e ponha várias lado a lado; VNC e RDP também
+  em tela cheia, sem derrubar a sessão. Arrastar dentro da faixa muda a ordem.
 - **Execução em massa**: o mesmo comando em dezenas de máquinas, testado
   antes em três, com o resto esperando a sua confirmação.
 - **Busca de qualquer lugar** com `Ctrl+Shift+F12`: uma caixa aparece por
@@ -77,7 +79,8 @@ Roda no Linux (Flatpak) e no Windows, a partir do mesmo código.
   `suporte@10.1.1.99`, `rdp servidor`) vira conexão na hora, sem cadastro.
 - **Senhas protegidas**: o cofre cifra as senhas salvas com uma senha mestra,
   e o chaveiro guarda credenciais que várias máquinas usam, chamadas por um
-  apelido.
+  apelido. Um snippet também pode guardar um segredo cifrado, como a senha do
+  sudo, que um clique digita na sessão sem passar pela área de transferência.
 - **Identidade do servidor conferida**: chave SSH e certificado RDP novos ou
   trocados aparecem para você decidir, e nunca são aceitos sozinhos.
 - **Atualização pelo próprio app**: quando sai versão nova ele avisa e
@@ -113,7 +116,8 @@ paralelo.
 ![Resultado nos dez caixas, com um que não respondeu](screenshots/execucao-massa.png)
 
 **Biblioteca de snippets**, os comandos que você usa sempre, com a
-plataforma e a indicação de quem precisa de root.
+plataforma e a indicação de quem precisa de root. Marcando "guardar
+cifrado", o comando fica selado pelo cofre e aparece só como "•••••• cifrado".
 
 ![Editor de snippets](screenshots/snippets.png)
 
