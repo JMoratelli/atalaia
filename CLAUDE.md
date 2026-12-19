@@ -25,13 +25,12 @@
     (libvncclient) já são assim, UM PROCESSO POR SESSÃO, porque é escrita
     fora dos limites que vira travamento ou execução de código. Protocolo
     novo desse tipo nasce assim, sem discussão.
-  - **SSH e SFTP ainda rodam no principal** (Go puro, `x/crypto/ssh` e
+  - **SSH e SFTP ficam no principal** (decisão dele em 2026-12-19: "nunca
+    tivemos problema de ssh travando"). São Go puro (`x/crypto/ssh`,
     `pkg/sftp`): o que falha ali é pânico de Go, contido por goroutine, e
-    não corrupção de memória. Levá-los para auxiliar é o próximo passo da
-    diretriz, e o formato está em aberto: um processo por sessão (~15-20
-    MiB cada; dez terminais custariam ~200 MiB) ou UM auxiliar
-    compartilhado por todas as sessões SSH/SFTP (isola do principal e das
-    sessões de tela por ~20 MiB no total). Pende da escolha dele.
+    não corrupção de memória; um processo por sessão custaria ~15-20 MiB
+    cada. Se um dia voltar à mesa, a opção barata é UM auxiliar
+    compartilhado por todas as sessões SSH/SFTP (~20 MiB no total).
   - Destacar uma aba em janela própria NÃO depende disso: a janela é só
     quem desenha (ver `janelasessao.go`); a sessão, em processo próprio
     ou não, nem fica sabendo.
@@ -264,10 +263,17 @@
   contador; parágrafo de explicação em diálogo é `Sec`. Os mínimos de
   contraste estão em `TestContrasteDosTokens` (`cmd/acessos/vidro_test.go`),
   com a composição em espaço LINEAR como o Gio faz — conta em sRGB
-  promete contraste que a tela escura não entrega. Vidro fosco
-  (`superficieVidro`) só em superfície que fica DIRETO sobre o fundo da
-  janela; diálogo e menu ficam sobre os cards, que o fundo desfocado não
-  tem, e mostrariam o fundo "por trás" deles. Sombra fica fora do
+  promete contraste que a tela escura não entrega. **Superfícies são
+  CHAPADAS** (desde 2026-12-19, pedido dele: o vidro e o brilho "pareciam
+  muito artificiais"; a referência é a central do ChamadoJá e a
+  HexagonCall): cor sólida, borda de 1px e o peso na sombra — nada de
+  brilho descendo do topo, borda de luz em degradê nem véu com vinheta.
+  `superficieVidro` (cartões na folha) e `superficieCartao` (o que flutua:
+  diálogo, menu, dica, splash; tokens `Flutuante`/`FlutuanteBorda`, um
+  degrau mais claro que a página no escuro) mantêm o nome, mas são
+  sólidas; a única translucidez é a caixa do atalho global, onde quem
+  desfoca é o compositor. Diálogo tem X no canto e entra com fade e zoom
+  de 96% em 180 ms (sem movimento no sistema, entra de uma vez). Sombra fica fora do
   `Clickable` (ele recorta a pintura no tamanho da área de clique — a
   sombra dos cards nunca tinha aparecido por isso) e é `sombraVazada` em
   superfície translúcida. Azul como FUNDO de conteúdo branco (botão
