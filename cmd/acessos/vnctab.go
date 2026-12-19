@@ -102,7 +102,6 @@ type vncTab struct {
 	view      vncView
 	clip      clipboardSync
 	taxa      medidorTaxa
-	aviso     avisoPassageiro
 
 	// tela é o último quadro PRONTO para desenhar. Quem monta troca o
 	// ponteiro por uma imagem nova e nunca mexe na anterior — é o que
@@ -343,7 +342,7 @@ func (t *vncTab) lacoEventos(proc *telaproc.Processo, inicio time.Time) (falhou 
 				continue
 			}
 			publicarClipboard(t.janela(), texto)
-			t.aviso.mostrar("clipboard recebido da sessão", t.janela())
+			avisar(t.janela(), "info", "Clipboard recebido da sessão")
 
 		case telaproc.EvtCursor:
 			if c, ok := telaproc.LerCursor(corpo); ok {
@@ -555,7 +554,6 @@ func (t *vncTab) EstadoSessao() estadoSessao {
 			e.Geo += " · " + taxa
 		}
 	}
-	e.Aviso = t.aviso.atual()
 	return e
 }
 

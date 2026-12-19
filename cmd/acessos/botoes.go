@@ -3,6 +3,8 @@ package main
 import (
 	"image/color"
 
+	"gio.tools/icons"
+
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -161,4 +163,69 @@ func botaoLargura(gtx layout.Context, larg unit.Dp) layout.Context {
 	l := gtx.Dp(larg)
 	gtx.Constraints.Min.X, gtx.Constraints.Max.X = l, l
 	return gtx
+}
+
+// fundoLinha é o fundo de uma linha clicável de lista (máquina da massa,
+// arquivo do SFTP...): o mesmo cartão de sempre, e sob o mouse a borda
+// escurece e o fundo puxa um tom — como o botão neutro e as linhas da
+// central. Cartão grande que sobe no hover é o do Painel (dashTab.card);
+// linha de lista não sobe, para a coluna não "dançar" com o ponteiro.
+func fundoLinha(gtx layout.Context, btn *widget.Clickable, raio unit.Dp) layout.Dimensions {
+	sz := gtx.Constraints.Min
+	h := progressoHover(gtx, btn, btn.Hovered())
+	fundo := misturarCor(tema.CardTinta, misturarCor(tema.CardTinta, tema.Texto, 0.04), h)
+	borda := misturarCor(tema.CardBorda, tema.Sec, h*0.6)
+	pointer.CursorPointer.Add(gtx.Ops)
+	sombra(gtx, sz, raio)
+	superficie(gtx, sz, fundo, borda, raio)
+	return layout.Dimensions{Size: sz}
+}
+
+// fundoItem é o fundo de um item de lista DENTRO de um painel (snippet da
+// massa, snippet do terminal): sem cartão em volta, só um tom sob o mouse
+// e o azul fraco com fio azul quando é o escolhido — como os itens da
+// barra lateral da central. Linha que é cartão por si (máquina da massa)
+// usa fundoLinha.
+func fundoItem(gtx layout.Context, btn *widget.Clickable, escolhido bool) layout.Dimensions {
+	sz := gtx.Constraints.Min
+	h := progressoHover(gtx, btn, btn.Hovered())
+	fundo, borda := tinta(tema.Texto, 0.06*float64(h)), transparente
+	if escolhido {
+		fundo, borda = tema.AzulFraco, tema.Azul
+	}
+	pointer.CursorPointer.Add(gtx.Ops)
+	superficie(gtx, sz, fundo, borda, 8)
+	return layout.Dimensions{Size: sz}
+}
+
+// campoFiltro é a busca com lupa (pasta do SFTP, snippets do terminal):
+// o campo afundado de sempre, texto em sans.
+func campoFiltro(gtx layout.Context, th *material.Theme, ed *widget.Editor, dica string) layout.Dimensions {
+	ed.SingleLine = true
+	marcarFoco(gtx.Focused(ed))
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			fundoCampo(gtx, gtx.Constraints.Min, gtx.Focused(ed))
+			return layout.Dimensions{Size: gtx.Constraints.Min}
+		}),
+		layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return icone(gtx, icons.ActionSearch, tema.Fraco, 16)
+					}),
+					layout.Rigid(layout.Spacer{Width: 8}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						es := material.Editor(th, ed, dica)
+						es.Font = fonteSans
+						es.TextSize = unit.Sp(12.5)
+						es.Color = tema.Texto
+						es.HintColor = tema.Fraco
+						return es.Layout(gtx)
+					}),
+				)
+			})
+		}),
+	)
 }

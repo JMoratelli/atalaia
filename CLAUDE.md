@@ -283,7 +283,25 @@
   O fundo da folha (`renderFosco`) sai em 1/3 da janela com pontilhado
   ordenado na conversão para 8 bits: em 1/8 o degradê do brilho virava
   faixas de ~100 pixels (as "quebras"). A malha de hexágonos some pela
-  tinta, com o hexágono inteiro (o "dissolver" de lados foi embora). Sombra fica fora do
+  tinta, com o hexágono inteiro (o "dissolver" de lados foi embora), num
+  degradê LINEAR de 100% a 0% (`malhaCheia`→`malhaSome`): sem patamar
+  esmaecido no meio, e invisível antes de chegar à borda da área dela
+  (pedido dele: "não estender, só aplicar o efeito"). Campo de texto
+  dentro de cartão ou diálogo é AFUNDADO (`tema.Campo`, um tom abaixo da
+  superfície, como o `--sunk` da central); a busca do Painel, que mora na
+  folha ao lado dos botões, usa a superfície do cartão. Busca com lupa é
+  `campoFiltro`; linha de lista que é cartão (máquina da massa) é
+  `fundoLinha` (hover escurece a borda e puxa um tom, não sobe); item
+  dentro de painel (snippets) é `fundoItem` (só tom no hover, azul fraco
+  com fio azul quando escolhido); o cartão do Painel sobe 1dp com sombra
+  mais funda no hover e encolhe 1,5% apertado. Confirmação curta de ação
+  (copiado, clipboard recebido, erro de snippet) é aviso flutuante no
+  canto de baixo à direita (`avisar`, `avisos.go`, com dono por janela
+  como menu e diálogo), nunca texto solto por cima do terminal; estado
+  que dura (terminal rolado no histórico) é pílula no alto à direita. Dica
+  de interface curta, sim (o que o clique faz, onde arrastar); **atalho de
+  teclado novo, não** — decisão dele (2026-12-19): atalho briga com o grab
+  do teclado das sessões. Sombra fica fora do
   `Clickable` (ele recorta a pintura no tamanho da área de clique — a
   sombra dos cards nunca tinha aparecido por isso) e é `sombraVazada` em
   superfície translúcida. Azul como FUNDO de conteúdo branco (botão

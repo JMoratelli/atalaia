@@ -492,6 +492,13 @@ func marcaApp(gtx layout.Context, lado int) layout.Dimensions {
 // algumas centenas de traços.
 const malhaRaio = 22 // dp
 
+// O degradê do trecho de baixo, na distância normalizada ao canto (0 no
+// canto, 1 na borda do trecho): inteira até malhaCheia, some em malhaSome.
+const (
+	malhaCheia = 0.10
+	malhaSome  = 0.78
+)
+
 type trechoMalha struct {
 	larg, alt unit.Dp
 	// deBaixo: o trecho nasce no canto INFERIOR esquerdo e some para cima
@@ -603,14 +610,13 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			return min(max(((1-fx)-0.15)/0.7, 0.08), 1)
 		}
 		if m.deBaixo {
-			// quarto de elipse a partir do canto: a tinta fica mais
-			// transparente aos poucos, do canto até zero na borda; só no
-			// finzinho os lados começam a faltar (ver dissolver, abaixo)
+			// Quarto de elipse a partir do canto: 100% até malhaCheia e daí
+			// um degradê RETO até 0% em malhaSome, onde ela acaba de vez.
+			// Era (1-d)^1,4 até a borda (d = 1): a cauda ficava longa e
+			// fraca, uma malha esmaecida por quase metade do trecho — o
+			// pedido (2026-12-19) foi ir de 100% a 0% e sumir ali.
 			d := float32(math.Sqrt(float64(fx*fx + fy*fy)))
-			if d >= 1 {
-				return 0
-			}
-			return float32(math.Pow(float64(1-d), 1.4))
+			return min(max((malhaSome-d)/(malhaSome-malhaCheia), 0), 1)
 		}
 		a := (1 - fx) * (1 - fy*fy)
 		return min(max(a*1.15, 0), 1)

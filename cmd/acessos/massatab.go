@@ -571,15 +571,7 @@ func (t *massaTab) linhaSnippet(gtx layout.Context, i int) layout.Dimensions {
 	return t.btnSnip[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				fundo, borda := transparente, transparente
-				switch {
-				case escolhido:
-					fundo, borda = tema.AzulFraco, tema.Azul
-				case t.btnSnip[i].Hovered():
-					fundo = tinta(tema.Texto, 0.06)
-				}
-				superficie(gtx, gtx.Constraints.Min, fundo, borda, 8)
-				return layout.Dimensions{Size: gtx.Constraints.Min}
+				return fundoItem(gtx, &t.btnSnip[i], escolhido)
 			},
 			func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -635,9 +627,7 @@ func (t *massaTab) listaMaquinas(gtx layout.Context) layout.Dimensions {
 			return t.btnLinha[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Background{}.Layout(gtx,
 					func(gtx layout.Context) layout.Dimensions {
-						sombra(gtx, gtx.Constraints.Min, 12)
-						superficie(gtx, gtx.Constraints.Min, tema.CardTinta, tema.CardBorda, 12)
-						return layout.Dimensions{Size: gtx.Constraints.Min}
+						return fundoLinha(gtx, &t.btnLinha[i], 12)
 					},
 					func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X

@@ -249,12 +249,19 @@ func (t *massaTab) cartaoExecucao(gtx layout.Context) layout.Dimensions {
 									layout.Rigid(negrito(txt(th, fonteMono, unit.Sp(10.5), sobre, tema.Fraco)).Layout),
 									layout.Rigid(layout.Spacer{Height: 5}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										// até 2 linhas: com os quadros de número
+										// ao lado, 1 linha cortava até a frase
+										// padrão em janela de 1400px
 										l := negrito(txt(th, fonteTitulo, unit.Sp(19), titulo, tema.Texto))
-										l.MaxLines = 1
+										l.MaxLines = 2
 										return l.Layout(gtx)
 									}),
 									layout.Rigid(layout.Spacer{Height: 4}.Layout),
-									layout.Rigid(txt(th, fonteSans, unit.Sp(12.5), linha, tema.Sec).Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										l := txt(th, fonteSans, unit.Sp(12.5), linha, tema.Sec)
+										l.MaxLines = 2
+										return l.Layout(gtx)
+									}),
 								)
 							}),
 							layout.Rigid(layout.Spacer{Width: 12}.Layout),

@@ -15,6 +15,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/text"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -274,7 +275,14 @@ func desenharSplash(gtx layout.Context, th *material.Theme, s *splash,
 			if texto != "" {
 				filhos = append(filhos, espaco(12),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Center.Layout(gtx, rotulo(th, fonteMono, spCardMeta, texto, cor))
+						// até 3 linhas, centradas: o erro é a informação
+						// que importa neste cartão, e numa linha só ele
+						// sumia em reticências ("connection re…")
+						l := txt(th, fonteMono, spCardMeta, texto, cor)
+						l.MaxLines = 3
+						l.Alignment = text.Middle
+						gtx.Constraints.Min.X = gtx.Constraints.Max.X
+						return l.Layout(gtx)
 					}))
 			}
 			if !f.proximaEm.IsZero() {
@@ -300,8 +308,8 @@ func desenharSplash(gtx layout.Context, th *material.Theme, s *splash,
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, filhos...)
 		})
 		conteudo := macro.Stop()
-		sombraElev(gtx, dims.Size, 14, &elevDialogo)
-		superficieCartao(gtx, dims.Size, 14)
+		sombraElev(gtx, dims.Size, 16, &elevDialogo)
+		superficieCartao(gtx, dims.Size, 16)
 		conteudo.Add(gtx.Ops)
 		return dims
 	})

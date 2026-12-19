@@ -88,7 +88,6 @@ type rdpTab struct {
 	view              rdpView
 	clip              clipboardSync
 	taxa              medidorTaxa
-	aviso             avisoPassageiro
 	mu                sync.Mutex // protege lastSizeRequested/resize* entre a rede e o desenho
 	lastSizeRequested image.Point
 	// resizeAlvo/resizeArmado formam o debounce do resize dinâmico: ver
@@ -420,7 +419,7 @@ func (t *rdpTab) lacoEventos(proc *telaproc.Processo, inicio time.Time) (falhou 
 				continue
 			}
 			publicarClipboard(t.janela(), texto)
-			t.aviso.mostrar("clipboard recebido da sessão", t.janela())
+			avisar(t.janela(), "info", "Clipboard recebido da sessão")
 
 		case telaproc.EvtCursor:
 			if c, ok := telaproc.LerCursor(corpo); ok {
@@ -658,7 +657,6 @@ func (t *rdpTab) EstadoSessao() estadoSessao {
 			e.Geo += " · " + taxa
 		}
 	}
-	e.Aviso = t.aviso.atual()
 	return e
 }
 

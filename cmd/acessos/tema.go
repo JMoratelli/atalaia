@@ -179,7 +179,7 @@ var temaClaro = Tema{
 	},
 	// Hover era #eef2f5: 1,1:1 contra o Cartao, e o item do menu sob o
 	// mouse mal mudava. #e6ecf4 marca sem virar seleção.
-	Hover: hex(0xe6ecf4), Campo: hex(0xffffff),
+	Hover: hex(0xe6ecf4), Campo: hex(0xf3f6fa),
 	OkBg: hex(0xdcf5ec), OkFg: hex(0x0a735d),
 	ErroBg: hex(0xfde4e4), ErroFg: hex(0xb02a37), ErroH: hex(0x8d1f2a),
 	AtencaoBg: hex(0xfdf1d8), AtencaoFg: hex(0x8a5a00),
@@ -256,7 +256,7 @@ var temaEscuro = Tema{
 		hex(0x5c6570), hex(0xe05561), hex(0x38d9a9), hex(0xe0b458),
 		hex(0x748ffc), hex(0xb197fc), hex(0x3bc9db), hex(0xffffff),
 	},
-	Hover: hex(0x262d36), Campo: hex(0x171b21),
+	Hover: hex(0x262d36), Campo: hex(0x13171d),
 	OkBg: hex(0x0d2f28), OkFg: hex(0x4fd1b0),
 	ErroBg: hex(0x341a1e), ErroFg: hex(0xc9414d), ErroH: hex(0xe05561),
 	AtencaoBg: hex(0x332810), AtencaoFg: hex(0xe0b458),

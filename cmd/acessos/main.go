@@ -251,6 +251,7 @@ func main() {
 				}},
 				{rotulo: "Copiar host", acao: func() {
 					gtxClipboard(w, cx.Host)
+					avisar(w, "ok", "Host copiado: "+cx.Host)
 				}},
 				{rotulo: "Remover…", perigo: true, acao: func() {
 					confirmarDestrutivo(w, "Remover conexão",
@@ -493,7 +494,10 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 						painel.abrirEm(cx, p, false)
 					}
 				}},
-				&itemMenu{rotulo: "Copiar host", acao: func() { gtxClipboard(w, cx.Host) }},
+				&itemMenu{rotulo: "Copiar host", acao: func() {
+					gtxClipboard(w, cx.Host)
+					avisar(w, "ok", "Host copiado: "+cx.Host)
+				}},
 				&itemMenu{rotulo: "Detectar plataforma", acao: func() {
 					detectarPlataforma(w, []conexoes.Conexao{cx}, recarregarINI)
 				}},
@@ -1004,6 +1008,7 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 			// o fantasma da aba sendo arrastada para fora da tira, por cima
 			// de tudo e seguindo o ponteiro
 			bar.layoutFantasma(gtx, th, ultimaPosPonteiro())
+			layoutAvisos(gtx, th, w)
 			layoutTrocarHost(gtx, th)
 			// A dica por último de todos: ela é a única coisa na tela que
 			// ninguém clica, então cobrir o menu ou o diálogo seria só

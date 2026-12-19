@@ -15,6 +15,7 @@ import (
 	"acessos-go/internal/vida"
 
 	"gio.tools/icons"
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -1137,7 +1138,26 @@ func (d *dashTab) card(gtx layout.Context, cx conexoes.Conexao) layout.Dimension
 		)
 	})
 	desenho := corpo.Stop()
+	// Resposta ao toque, como os cartões da central: sob o mouse o cartão
+	// sobe 1dp e ganha uma sombra mais funda (entrando junto com o hover
+	// animado); apertado, encolhe 1,5% a partir do centro. Sem movimento no
+	// sistema, só a sombra muda, de uma vez.
+	h := progressoHover(gtx, hov, hov.Hovered())
+	if movimentoLigado.Load() {
+		if h > 0 {
+			defer op.Offset(image.Pt(0, -int(float32(gtx.Dp(1))*h+0.5))).Push(gtx.Ops).Pop()
+		}
+		if hov.Pressed() {
+			c := layout.FPt(dims.Size).Mul(0.5)
+			defer op.Affine(f32.Affine2D{}.Scale(c, f32.Pt(0.985, 0.985))).Push(gtx.Ops).Pop()
+		}
+	}
 	sombra(gtx, dims.Size, cardRaio)
+	if h > 0 {
+		alto := paint.PushOpacity(gtx.Ops, h)
+		sombraElev(gtx, dims.Size, cardRaio, &elevCardHover)
+		alto.Pop()
+	}
 	desenho.Add(gtx.Ops)
 
 	return dims

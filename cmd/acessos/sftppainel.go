@@ -570,33 +570,7 @@ func (t *sftpTab) migalha(gtx layout.Context, btn *widget.Clickable, nome string
 
 // filtroPainel: a busca DENTRO da pasta aberta, com a lupa.
 func (t *sftpTab) filtroPainel(gtx layout.Context, p *painelArquivos) layout.Dimensions {
-	th := t.temaDaJanela()
-	marcarFoco(gtx.Focused(&p.filtro))
-	return layout.Stack{}.Layout(gtx,
-		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			fundoCampo(gtx, gtx.Constraints.Min, gtx.Focused(&p.filtro))
-			return layout.Dimensions{Size: gtx.Constraints.Min}
-		}),
-		layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return icone(gtx, icons.ActionSearch, tema.Fraco, 16)
-					}),
-					layout.Rigid(layout.Spacer{Width: 8}.Layout),
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						es := material.Editor(th, &p.filtro, "Filtrar nesta pasta")
-						es.Font = fonteSans
-						es.TextSize = unit.Sp(12.5)
-						es.Color = tema.Texto
-						es.HintColor = tema.Fraco
-						return es.Layout(gtx)
-					}),
-				)
-			})
-		}),
-	)
+	return campoFiltro(gtx, t.temaDaJanela(), &p.filtro, "Filtrar nesta pasta")
 }
 
 // colunas é o cabeçalho da lista. Os tamanhos são os mesmos das linhas.
@@ -1039,6 +1013,11 @@ func (t *sftpTab) menuDeContexto(pos image.Point) {
 				caminhos = append(caminhos, juntarLado(p.caminho.Text(), it.nome, p.remoto))
 			}
 			gtxClipboard(t.janela(), strings.Join(caminhos, "\n"))
+			if len(caminhos) == 1 {
+				avisar(t.janela(), "ok", "Caminho copiado")
+			} else {
+				avisar(t.janela(), "ok", fmt.Sprintf("%d caminhos copiados", len(caminhos)))
+			}
 		}})
 	}
 	itens = append(itens,

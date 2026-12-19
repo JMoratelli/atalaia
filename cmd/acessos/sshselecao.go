@@ -94,7 +94,7 @@ func (t *sshTab) menuDoTerminal() {
 			// String() do vt10x tranca o mutex por conta própria (ver
 			// copiarSelecao): nada de Lock em volta.
 			publicarClipboard(t.janela(), strings.TrimRight(t.term.String(), "\n \t"))
-			t.setEstado("tela copiada")
+			avisar(t.janela(), "ok", "Tela copiada")
 		}},
 	)
 	abrirMenu(t.janela(), ultimaPosPonteiro(), itens)

@@ -210,33 +210,6 @@ func (m *medidorTaxa) texto() string {
 		strings.Replace(fmt.Sprintf("%.1f", m.mbps), ".", ",", 1))
 }
 
-// avisoPassageiro guarda uma nota com prazo para a barra da sessão.
-type avisoPassageiro struct {
-	ate   atomic.Int64 // unix nano
-	texto atomic.Pointer[string]
-}
-
-const avisoDuracao = 2 * time.Second
-
-func (a *avisoPassageiro) mostrar(texto string, w *app.Window) {
-	a.texto.Store(&texto)
-	a.ate.Store(time.Now().Add(avisoDuracao).UnixNano())
-	if w != nil {
-		w.Invalidate()
-		time.AfterFunc(avisoDuracao+50*time.Millisecond, w.Invalidate)
-	}
-}
-
-func (a *avisoPassageiro) atual() string {
-	if time.Now().UnixNano() >= a.ate.Load() {
-		return ""
-	}
-	if p := a.texto.Load(); p != nil {
-		return *p
-	}
-	return ""
-}
-
 type sessaoRemotaCfg struct {
 	title   string
 	stop    <-chan struct{}

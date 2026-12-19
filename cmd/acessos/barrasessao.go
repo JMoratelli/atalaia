@@ -31,9 +31,6 @@ type estadoSessao struct {
 	Tipo  string // ok | atencao | erro | neutro
 	Texto string // destino: 192.168.8.132:5900
 	Geo   string // "1920x1080 1:1", "80x24"…
-	// Aviso é uma nota passageira ("clipboard recebido da sessão"),
-	// vazia quase sempre. Sai ao lado do destino, em verde.
-	Aviso string
 }
 
 // abaSessao é implementada pelas abas que têm sessão remota. As que não
@@ -92,13 +89,6 @@ func itensBarraSessao(gtx layout.Context, th *material.Theme, a abaSessao, e est
 				layout.Rigid(layout.Spacer{Width: 12}.Layout),
 				layout.Rigid(txt(th, fonteMono, unit.Sp(11.5), e.Geo, tema.Fraco).Layout),
 			)
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if e.Aviso == "" {
-				return layout.Dimensions{}
-			}
-			return layout.Inset{Right: 12}.Layout(gtx,
-				txt(th, fonteMono, spSecundario, e.Aviso, tema.OkFg).Layout)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return a.ControlesSessao(gtx, th)

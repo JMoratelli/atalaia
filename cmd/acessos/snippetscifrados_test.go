@@ -95,9 +95,18 @@ func TestSnippetCifrado(t *testing.T) {
 		t.Fatalf("trancado: %v", err)
 	}
 	saida.Reset()
+	pedir := pedirCofreApp
+	pedirCofreApp = nil // sem a janela do app: cai no aviso de erro
+	defer func() { pedirCofreApp = pedir }()
 	tab.inserirSnippet(s)
-	if saida.Len() != 0 || strings.Contains(tab.estado, "s3nh") {
-		t.Fatalf("trancado digitou %q / avisou %q", saida.String(), tab.estado)
+	avisosMu.Lock()
+	var avisou []string
+	for _, a := range avisos {
+		avisou = append(avisou, a.texto)
+	}
+	avisosMu.Unlock()
+	if saida.Len() != 0 || len(avisou) == 0 || strings.Contains(strings.Join(avisou, "|"), "s3nh") {
+		t.Fatalf("trancado digitou %q / avisou %q", saida.String(), avisou)
 	}
 }
 

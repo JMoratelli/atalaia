@@ -56,6 +56,12 @@ var (
 		{dy: 1, sigma: 1, alfa: 0.06, alfaEscuro: 0.35},
 		{dy: 6, sigma: 10, spread: -6, alfa: 0.14, alfaEscuro: 0.45},
 	}
+	// elevCardHover: a sombra a mais do cartão sob o mouse (dashTab.card),
+	// por cima da elevCard, entrando com o hover.
+	elevCardHover = elevacao{
+		{dy: 2, sigma: 3, alfa: 0.06, alfaEscuro: 0.25},
+		{dy: 12, sigma: 16, spread: -8, alfa: 0.16, alfaEscuro: 0.45},
+	}
 	// elevDialogo: diálogos e o cartão do splash, mais altos que tudo.
 	elevDialogo = elevacao{
 		{dy: 2, sigma: 2, alfa: 0.12, alfaEscuro: 0.45},

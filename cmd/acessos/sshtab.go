@@ -74,8 +74,7 @@ type sshTab struct {
 	entrada    io.WriteCloser // stdin da sessão remota
 	sess       *ssh.Session
 	cli        *ssh.Client
-	estado     string // aviso de ação (copiar, erro de snippets) — NÃO é status de conexão, ver laco()
-	jaConectou bool   // true a partir da 2ª sessão desta aba — ver limparTela
+	jaConectou bool // true a partir da 2ª sessão desta aba — ver limparTela
 
 	cols, rows int
 	mods       modificadores
@@ -570,13 +569,6 @@ func (e escritorTerminal) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (t *sshTab) setEstado(s string) {
-	t.mu.Lock()
-	t.estado = s
-	t.mu.Unlock()
-	t.invalidar()
-}
-
 func (t *sshTab) encerrada() bool {
 	select {
 	case <-t.stop:
@@ -673,11 +665,11 @@ func (t *sshTab) copiarSelecao() {
 		// (Ctrl+Shift+C sem seleção nenhuma, direto do HandleKey).
 		texto = t.term.String()
 		publicarClipboard(t.janela(), strings.TrimRight(texto, "\n \t"))
-		t.setEstado("tela copiada")
+		avisar(t.janela(), "ok", "Tela copiada")
 		return
 	}
 	publicarClipboard(t.janela(), texto)
-	t.setEstado("seleção copiada")
+	avisar(t.janela(), "ok", "Seleção copiada")
 }
 
 // selecao devolve a marcação em ordem de leitura.
@@ -1042,28 +1034,15 @@ func (t *sshTab) layoutTerminal(gtx layout.Context) layout.Dimensions {
 		fmt.Sprintf("%s@%s:%d", t.user, t.host, t.porta), icSsh, corSsh,
 		&t.btnSplash, t.Reconectar)
 
-	// t.estado NÃO carrega mais mensagem de conexão (isso é só o splash
-	// desenhado acima agora: passo, erro, contagem de reconexão — ver
-	// laco()/sessao()). O que sobra aqui é aviso de ação (copiar tela,
-	// copiar seleção, erro de snippets — ver os setEstado() fora da
-	// conexão) e o aviso de histórico, que se somam quando os dois
-	// acontecem juntos.
+	// Mensagem de conexão é só o splash, desenhado acima; aviso de ação
+	// (tela copiada, erro de snippet) é o cartão do canto (avisos.go).
+	// Aqui sobra o estado que dura: rolado para o histórico — sem isto,
+	// rolar e esquecer parece a sessão ter travado.
 	t.mu.Lock()
-	texto := t.estado
 	rolagem := t.rolagem
 	t.mu.Unlock()
 	if rolagem > 0 {
-		// avisa que a tela não é mais a ao vivo — sem isto, rolar pro
-		// histórico e esquecer disso parece a sessão ter travado.
-		nota := fmt.Sprintf("↑ histórico — %d linha(s) acima (digite algo pra voltar ao fim)", rolagem)
-		if texto != "" {
-			texto += "   •   " + nota
-		} else {
-			texto = nota
-		}
-	}
-	if texto != "" {
-		txt(t.temaDaJanela(), fonteMono, spCorpo, texto, tema.AtencaoFg).Layout(gtx)
+		notaHistorico(gtx, t.temaDaJanela(), image.Pt(size.X-2*margem, size.Y-2*margem), rolagem)
 	}
 	return layout.Dimensions{Size: size}
 }
@@ -1462,7 +1441,7 @@ func (t *sshTab) limparTela() {
 func (t *sshTab) recarregarSnips() {
 	s, err := carregarSnippets(caminhoSnippets(caminhoINI))
 	if err != nil {
-		t.setEstado(fmt.Sprintf("snippets: %v", err))
+		avisar(t.janela(), "erro", fmt.Sprintf("Snippets: %v", err))
 		return
 	}
 	t.snips = s
@@ -1486,7 +1465,7 @@ func (t *sshTab) inserirSnippet(s model.Snippet) {
 	}
 	if err != nil {
 		// a mensagem é do cofre e não carrega o conteúdo
-		t.setEstado("snippet cifrado: " + err.Error())
+		avisar(t.janela(), "erro", "Snippet cifrado: "+err.Error())
 		return
 	}
 	t.enviar([]byte(texto))
@@ -1524,38 +1503,46 @@ func (t *sshTab) layoutSnips(gtx layout.Context) layout.Dimensions {
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return layout.UniformInset(8).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 12, Bottom: 10, Left: 12, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					// O mesmo cabeçalho da coluna de snippets da massa, com a
+					// dica do que o clique faz: digita, e o Enter é de quem
+					// olha a tela.
+					layout.Rigid(negrito(txt(th, fonteTitulo, unit.Sp(15), "Snippets", tema.Texto)).Layout),
+					layout.Rigid(rotuloLinha(th, fonteSans, unit.Sp(11.5), "clique para digitar no terminal, sem Enter", tema.Fraco)),
+					espaco(10),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return caixaEditor(gtx, th, &t.filtroSnip, "filtrar snippets…", 0)
+						return campoFiltro(gtx, th, &t.filtroSnip, "Filtrar snippets")
 					}),
-					espaco(6),
+					espaco(8),
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						if len(visiveis) == 0 {
+							vazio := "Nenhum snippet na biblioteca"
+							if termo != "" {
+								vazio = "Nenhum snippet com esse filtro"
+							}
+							return layout.Inset{Top: 8, Left: 4}.Layout(gtx, rotulo(th, fonteSans, spSecundario, vazio, tema.Fraco))
+						}
 						return material.List(th, &t.listaSnips).Layout(gtx, len(visiveis), func(gtx layout.Context, k int) layout.Dimensions {
 							i := visiveis[k]
 							s := t.snips[i]
-							return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								return t.btnSnips[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									return layout.Background{}.Layout(gtx,
 										func(gtx layout.Context) layout.Dimensions {
-											fundo, borda := tema.Cartao, transparente
-											if t.btnSnips[i].Hovered() {
-												fundo, borda = tema.Hover, tema.Borda2
-											}
-											superficie(gtx, gtx.Constraints.Min, fundo, borda, 6)
-											return layout.Dimensions{Size: gtx.Constraints.Min}
+											return fundoItem(gtx, &t.btnSnips[i], false)
 										},
 										func(gtx layout.Context) layout.Dimensions {
 											gtx.Constraints.Min.X = gtx.Constraints.Max.X
-											return layout.Inset{Top: 5, Bottom: 5, Left: 7, Right: 7}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											return layout.Inset{Top: 6, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 												return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 														return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 																return selinhoPlataforma(gtx, th, s.Plataforma)
 															}),
-															layout.Rigid(layout.Spacer{Width: 5}.Layout),
-															layout.Flexed(1, rotulo(th, fonteSans, spSecundario, s.Descricao, tema.Texto)),
+															layout.Rigid(layout.Spacer{Width: 6}.Layout),
+															layout.Flexed(1, rotulo(th, fonteSans, spCorpo, s.Descricao, tema.Texto)),
 														)
 													}),
 													layout.Rigid(rotuloLinha(th, fonteMono, spCardMeta, previaSnippet(s), tema.Fraco)),
@@ -1571,4 +1558,30 @@ func (t *sshTab) layoutSnips(gtx layout.Context) layout.Dimensions {
 			})
 		},
 	)
+}
+
+// notaHistorico é a pílula do alto à direita do terminal enquanto a tela
+// mostra o histórico e não a sessão ao vivo. Antes era uma linha âmbar
+// solta por cima do texto, que se confundia com a saída do servidor.
+func notaHistorico(gtx layout.Context, th *material.Theme, area image.Point, linhas int) {
+	nota := fmt.Sprintf("Histórico · %d %s acima · digite para voltar ao fim", linhas, plural(linhas, "linha", "linhas"))
+	rec := op.Record(gtx.Ops)
+	g := gtx
+	g.Constraints = layout.Constraints{Max: area}
+	d := layout.Inset{Top: 6, Bottom: 6, Left: 10, Right: 12}.Layout(g, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return icone(gtx, icons.NavigationArrowUpward, tema.AtencaoFg, 14)
+			}),
+			layout.Rigid(layout.Spacer{Width: 6}.Layout),
+			layout.Rigid(rotuloLinha(th, fonteSansMedia, unit.Sp(12), nota, tema.Texto)),
+		)
+	})
+	desenho := rec.Stop()
+	pos := image.Pt(area.X-d.Size.X-gtx.Dp(8), gtx.Dp(8))
+	defer op.Offset(pos).Push(gtx.Ops).Pop()
+	raio := unit.Dp(float32(d.Size.Y) / 2 / gtx.Metric.PxPerDp)
+	sombraElev(gtx, d.Size, raio, &elevDialogo)
+	superficie(gtx, d.Size, tema.Flutuante, tema.FlutuanteBorda, raio)
+	desenho.Add(gtx.Ops)
 }

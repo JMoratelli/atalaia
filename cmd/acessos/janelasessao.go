@@ -317,6 +317,7 @@ func (j *janelaSessao) quadro(e app.FrameEvent, ops *op.Ops) (ok bool) {
 
 	j.tratarBotoes(gtx)
 	j.desenhar(gtx)
+	layoutAvisos(gtx, j.th, j.w)
 	// o diálogo que uma aba destacada abre (excluir no SFTP, confiar na
 	// chave do servidor, colar várias linhas) aparece AQUI, por cima da
 	// janela inteira — ver abrirDialogoEm, em modal.go
