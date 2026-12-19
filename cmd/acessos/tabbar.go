@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"time"
 
 	"gio.tools/icons"
@@ -335,10 +336,12 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 	if len(b.largurasAba) != len(b.tabs) {
 		b.largurasAba = make([]int, len(b.tabs))
 	}
-	// Largura máxima por aba: até 220dp, e menos quando não cabem todas
-	// (mínimo 110dp) — o título encolhe com reticências em vez de as
-	// últimas abas sumirem cortadas, inalcançáveis.
-	maxAba := gtx.Dp(220)
+	// Largura de cada aba de sessão: TODAS iguais, 200dp, e menos quando
+	// não cabem (mínimo 110dp) — o título encolhe com reticências em vez
+	// de as últimas abas sumirem cortadas, inalcançáveis, e a tira não
+	// fica serrilhada com um nome curto ao lado de um comprido. O Painel
+	// fica do tamanho do conteúdo dele.
+	maxAba := gtx.Dp(200)
 	if n := len(b.tabs); n > 0 {
 		cabe := (gtx.Constraints.Max.X - n*gtx.Dp(abaEspaco)) / n
 		maxAba = min(maxAba, max(cabe, gtx.Dp(110)))
@@ -348,19 +351,26 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 		i := i
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			var fechar *widget.Clickable
+			largura := 0
 			if !b.tabs[i].Pinned() {
 				fechar = &b.closeBtn[i]
+				largura = maxAba
 			}
+			// o X só na aba ativa e na que está sob o mouse: nas outras é
+			// ruído repetido; o espaço dele fica reservado, para a aba não
+			// mudar de largura nem o título pular ao passar o mouse
+			xVisivel := i == b.idx || b.selectBtn[i].Hovered() || b.closeBtn[i].Hovered()
 			if b.fora && i == b.arrasto {
 				defer paint.PushOpacity(gtx.Ops, 0.3).Pop()
 			}
-			d := layoutAba(gtx, th, b.tabs[i], i == b.idx, colada && i == 0, &b.selectBtn[i], fechar, maxAba)
+			d := layoutAba(gtx, th, b.tabs[i], i == b.idx, colada && i == 0, &b.selectBtn[i], fechar, largura, xVisivel)
 			d.Size.X += gtx.Dp(abaEspaco)
 			b.largurasAba[i] = d.Size.X
 			return d
 		}))
 	}
 	dims := layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx, children...)
+	b.divisores(gtx, h)
 
 	// Rolagem do mouse, clique do meio e arrastar para reordenar: o alvo
 	// cobre a tira toda, mas deixa o evento passar (PassOp) para as abas e
@@ -376,17 +386,80 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 	return dims
 }
 
-// layoutAba desenha uma aba: o selo do tipo (ícone na cor do protocolo),
-// o título e o X. A ativa é pintada com a folha e ganha as curvas da base;
-// a que está sob o mouse, um véu discreto com os cantos de cima redondos.
-// O fundo fica FORA do Clickable: ele recorta a pintura no tamanho da aba,
-// e as curvas moram justamente fora dela.
+// divisores: um fio vertical entre duas abas em repouso, para as
+// inativas não flutuarem soltas na moldura. Some ao lado da ativa (que já
+// tem contorno) e da que está sob o mouse (que já tem véu).
+func (b *tabBar) divisores(gtx layout.Context, h int) {
+	if len(b.largurasAba) != len(b.tabs) {
+		return
+	}
+	alt := gtx.Dp(abaAltura) + 1
+	fio := gtx.Dp(14)
+	y0 := h - alt + (alt-fio)/2
+	meioEspaco := gtx.Dp(abaEspaco) / 2
+	quieta := func(i int) bool {
+		return i != b.idx && !b.selectBtn[i].Hovered() && !(b.fora && i == b.arrasto)
+	}
+	x := 0
+	for i := 0; i+1 < len(b.tabs); i++ {
+		x += b.largurasAba[i]
+		if !quieta(i) || !quieta(i+1) {
+			continue
+		}
+		xx := x - meioEspaco
+		paint.FillShape(gtx.Ops, comAlfa(tema.TopoSec, 0.35),
+			clip.Rect{Min: image.Pt(xx, y0), Max: image.Pt(xx+max(1, gtx.Dp(1)), y0+fio)}.Op())
+	}
+}
+
+// corEstadoAba: o ponto de estado no selo das abas de sessão — verde
+// ativa, âmbar esperando (conectando, reconectando), vermelho caiu. Dá
+// para ver qual sessão caiu sem abrir uma por uma.
+func corEstadoAba(t Tab) (color.NRGBA, bool) {
+	a, ok := t.(abaSessao)
+	if !ok {
+		return color.NRGBA{}, false
+	}
+	switch a.EstadoSessao().Tipo {
+	case "ok":
+		return tema.Verde, true
+	case "atencao":
+		if !tema.Escuro {
+			// o AtencaoFg do claro é o âmbar escuro de TEXTO (contraste
+			// sobre fundo claro); num ponto de 6dp ele lia como marrom
+			return hex(0xf0a020), true
+		}
+		return tema.AtencaoFg, true
+	case "erro":
+		return tema.ErroFg, true
+	}
+	return color.NRGBA{}, false
+}
+
+// layoutAba desenha uma aba: o selo do tipo (ícone na cor do protocolo,
+// com o ponto de estado da sessão), o título e o X. A ativa é pintada com
+// a folha, ganha as curvas da base e um fio de acento no alto; a que está
+// sob o mouse, um véu discreto com os cantos de cima redondos. O fundo
+// fica FORA do Clickable: ele recorta a pintura no tamanho da aba, e as
+// curvas moram justamente fora dela.
+//
+// largura > 0: a aba tem exatamente essa largura, com o título ocupando o
+// que sobra e o X encostado no fim; 0: do tamanho do conteúdo (o Painel).
+// xVisivel: o X aparece; senão o espaço dele fica reservado, vazio.
 func layoutAba(gtx layout.Context, th *material.Theme, t Tab, ativa, colada bool,
-	sel *widget.Clickable, fechar *widget.Clickable, maxAba int) layout.Dimensions {
+	sel *widget.Clickable, fechar *widget.Clickable, largura int, xVisivel bool) layout.Dimensions {
 
 	alt := gtx.Dp(abaAltura) + 1 // +1: cobre o fio da base do topo
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = alt, alt
 	gtx.Constraints.Min.X = 0
+	if largura > 0 {
+		largura = min(largura, gtx.Constraints.Max.X)
+		gtx.Constraints.Min.X, gtx.Constraints.Max.X = largura, largura
+	}
+	fundoSelo := tema.Moldura
+	if ativa {
+		fundoSelo = tema.Pagina
+	}
 
 	conteudo := op.Record(gtx.Ops)
 	d := sel.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -404,37 +477,48 @@ func layoutAba(gtx layout.Context, th *material.Theme, t Tab, ativa, colada bool
 		if fechar != nil {
 			dir = 5
 		}
-		// o que sobra para o título depois do ícone, dos respiros e do X
-		resto := gtx.Dp(11) + gtx.Dp(16) + gtx.Dp(8) + gtx.Dp(dir)
-		if fechar != nil {
-			resto += gtx.Dp(6) + gtx.Dp(20)
-		}
-		maxTitulo := max(maxAba-resto, gtx.Dp(24))
 		// W: alinha à esquerda e CENTRALIZA na altura da aba. O Flex passa
 		// o mínimo de altura adiante, e o rótulo, recebendo a altura toda,
 		// desenhava o texto colado no alto.
 		return centroV(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: 11, Right: dir}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				titulo := func(gtx layout.Context) layout.Dimensions {
+					return txt(th, f, unit.Sp(12), t.Title(), cor).Layout(gtx)
+				}
+				filhoTitulo := layout.Rigid(titulo)
+				if largura > 0 {
+					filhoTitulo = layout.Flexed(1, titulo)
+				}
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						ic, corIc, _ := t.Selo()
 						if ic == nil {
 							return layout.Dimensions{}
 						}
-						return icone(gtx, ic, corIc, 16)
+						lado := gtx.Dp(16)
+						icone(gtx, ic, corIc, 16)
+						if c, ok := corEstadoAba(t); ok {
+							// o ponto no canto de baixo do selo, com um anel na
+							// cor do que está atrás, para soltar do ícone
+							r, anel := gtx.Dp(3), gtx.Dp(1.5)
+							ct := image.Pt(lado-r+gtx.Dp(1), lado-r+gtx.Dp(1))
+							paint.FillShape(gtx.Ops, fundoSelo, clip.Ellipse{Min: ct.Sub(image.Pt(r+anel, r+anel)), Max: ct.Add(image.Pt(r+anel, r+anel))}.Op(gtx.Ops))
+							paint.FillShape(gtx.Ops, c, clip.Ellipse{Min: ct.Sub(image.Pt(r, r)), Max: ct.Add(image.Pt(r, r))}.Op(gtx.Ops))
+						}
+						return layout.Dimensions{Size: image.Pt(lado, lado)}
 					}),
 					layout.Rigid(layout.Spacer{Width: 8}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, maxTitulo)
-						return txt(th, f, unit.Sp(12), t.Title(), cor).Layout(gtx)
-					}),
+					filhoTitulo,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if fechar == nil {
 							return layout.Dimensions{}
 						}
 						return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							lado := gtx.Dp(20)
+							if !xVisivel {
+								return layout.Dimensions{Size: image.Pt(lado, lado)}
+							}
 							return fechar.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								lado := gtx.Dp(20)
 								gtx.Constraints.Min = image.Pt(lado, lado)
 								gtx.Constraints.Max = gtx.Constraints.Min
 								pointer.CursorPointer.Add(gtx.Ops)
@@ -467,6 +551,14 @@ func layoutAba(gtx layout.Context, th *material.Theme, t Tab, ativa, colada bool
 		forma.Pop()
 		paint.FillShape(gtx.Ops, tema.Contorno,
 			clip.Stroke{Path: contornoAbaAtiva(gtx, d.Size, colada), Width: 1}.Op())
+		// fio de acento no alto da ativa, entre as curvas dos cantos: é o
+		// que diz "esta" de longe, sem pesar como uma aba pintada inteira
+		r := gtx.Dp(abaRaio) + gtx.Dp(10)
+		fio := image.Rect(r, 0, d.Size.X-r, gtx.Dp(2))
+		if colada {
+			fio.Min.X = gtx.Dp(14)
+		}
+		paint.FillShape(gtx.Ops, tema.AzulCheio, clip.UniformRRect(fio, gtx.Dp(1)).Op(gtx.Ops))
 	case sel.Hovered():
 		r := gtx.Dp(abaRaio)
 		rr := clip.RRect{Rect: image.Rectangle{Max: image.Pt(d.Size.X, d.Size.Y-1)}, NW: r, NE: r}
