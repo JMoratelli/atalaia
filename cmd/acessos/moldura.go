@@ -492,8 +492,17 @@ type trechoMalha struct {
 	// refeitas junto com as formas
 	celulas []celulaOnda
 
-	ops    op.Ops
-	call   op.CallOp
+	ops  op.Ops
+	call op.CallOp
+	// callAcesas são só as células acesas: no quadro com onda as células
+	// são repetidas por faixa (faixas) ou uma a uma, e as acesas vêm por
+	// cima, paradas.
+	callAcesas op.CallOp
+	// faixas: as células agrupadas pela distância ao canto de origem
+	// (dist), cada faixa numa macro só. No quadro com onda, a faixa que o
+	// anel não toca sai inteira de uma vez; só as células das faixas sob o
+	// anel são repetidas uma a uma, com a escala delas.
+	faixas []faixaOnda
 	ok     bool
 	tam    image.Point
 	escuro bool
@@ -545,8 +554,9 @@ func (m *trechoMalha) desenharEm(gtx layout.Context, w, h int, pos image.Point) 
 		m.ok, m.tam, m.escuro = true, tam, tema.Escuro
 	}
 	defer op.Offset(pos).Push(gtx.Ops).Pop()
-	m.call.Add(gtx.Ops)
-	m.desenharOnda(gtx)
+	if !m.desenharOnda(gtx) {
+		m.call.Add(gtx.Ops)
+	}
 }
 
 func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
@@ -639,10 +649,16 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			if a <= 0.02 {
 				continue
 			}
-			m.celulas = append(m.celulas, celulaOnda{centro: ct, mascara: a, dist: m.distOnda(ct, w, h)})
+			cel := celulaOnda{centro: ct, mascara: a, dist: m.distOnda(ct, w, h), lados: 0x3f}
+			// cada célula é uma macro: no quadro com onda ela é repetida
+			// sozinha, com a escala dela (ver desenharOnda)
+			rec := op.Record(o)
 			cor := comAlfa(tema.Texto, traco*float64(a))
 			if !m.deBaixo {
 				paint.FillShape(o, cor, clip.Stroke{Path: hexPath(ct, R), Width: 1.2 * pxDp}.Op())
+				cel.call = rec.Stop()
+				cel.call.Add(o)
+				m.celulas = append(m.celulas, cel)
 				continue
 			}
 			// DISSOLVER: no último trecho antes da borda (d > 0,7), já quase
@@ -655,10 +671,12 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			var p clip.Path
 			p.Begin(o)
 			algum := false
+			cel.lados = 0
 			for k := 0; k < 6; k++ {
 				if sorteioLado(c, l, k) >= chance {
 					continue
 				}
+				cel.lados |= 1 << k
 				a0, a1 := math.Pi/3*float64(k), math.Pi/3*float64(k+1)
 				p.MoveTo(f32.Pt(ct.X+R*float32(math.Cos(a0)), ct.Y+R*float32(math.Sin(a0))))
 				p.LineTo(f32.Pt(ct.X+R*float32(math.Cos(a1)), ct.Y+R*float32(math.Sin(a1))))
@@ -668,8 +686,19 @@ func (m *trechoMalha) formas(o *op.Ops, tam image.Point, pxDp float32) {
 			if algum {
 				paint.FillShape(o, cor, clip.Stroke{Path: lados, Width: 1.2 * pxDp}.Op())
 			}
+			cel.call = rec.Stop()
+			cel.call.Add(o)
+			if algum {
+				m.celulas = append(m.celulas, cel)
+			}
 		}
 	}
+	m.agruparFaixas(o)
+	recAcesas := op.Record(o)
+	defer func() {
+		m.callAcesas = recAcesas.Stop()
+		m.callAcesas.Add(o)
+	}()
 	for _, cel := range m.acesas {
 		ct := centro(cel.c, cel.l)
 		a := float64(mascara(ct)) * acesa
@@ -771,21 +800,35 @@ func sorteioLado(c, l, k int) float32 {
 
 // ------------------------------------------------------------ onda
 
-// A ONDA: de tempos em tempos uma faixa de luz azul atravessa a malha,
-// saindo do canto de onde ela nasce e se desfazendo junto com ela. É
-// fundo, então é discreta e rara: uma onda de ondaDuracao a cada
-// ondaPeriodo, e no intervalo NENHUM quadro é pedido — a janela fica
-// parada como sempre esteve. Durante a onda os quadros saem a ~24 por
-// segundo (ondaQuadro), e não no ritmo da tela, porque cada um redesenha
-// o Painel inteiro. Só anda com a janela em foco e com o movimento do
-// sistema ligado (ver movimento.go).
+// A ONDA: de tempos em tempos a malha se mexe — um anel sai do canto de
+// onde ela nasce e, por onde passa, cada hexágono encolhe um pouco e o
+// traço dele acende na cor de acento, e depois volta; como a colmeia do
+// fundo da HexagonCall e os favos da central do ChamadoJá. É fundo, então
+// é discreta e rara: uma onda de ondaDuracao a cada ondaPeriodo, e no
+// intervalo NENHUM quadro é pedido — a malha é a macro gravada de sempre
+// e a janela fica parada. Durante a onda os quadros saem a ~20 por segundo
+// (ondaQuadro), e não no ritmo da tela, porque cada um redesenha o Painel
+// inteiro; as células são repetidas uma a uma (cada uma já é uma macro) e
+// só as que a frente atravessa ganham transformação e traço novo. Só anda
+// com a janela em foco e com o movimento do sistema ligado (movimento.go).
 const (
 	ondaPeriodo = 10 * time.Second
 	ondaDuracao = 2400 * time.Millisecond
-	ondaQuadro  = 42 * time.Millisecond
-	// largura da faixa, na distância normalizada (0 no canto de origem,
-	// 1 na borda oposta)
-	ondaLargura = 0.15
+	ondaQuadro  = 50 * time.Millisecond
+	// largura do anel, na distância normalizada (0 no canto de origem, 1
+	// na borda oposta)
+	ondaLargura = 0.12
+	// ondaEncolhe: quanto o hexágono encolhe no meio do anel. Encolher, e
+	// não crescer: crescendo, cada um encavalava no vizinho e as linhas
+	// saíam dobradas; encolhendo, abre uma fresta em volta e a célula se
+	// solta da colmeia por um instante, como o favo da central.
+	ondaEncolhe = 0.16
+	// ondaAlcance: até quantas larguras do centro do anel a célula mexe
+	// (além disso a intensidade arredondada em sextos já é zero)
+	ondaAlcance = 1.6
+	// ondaMascaraMin: abaixo disto a célula é tão clara que o movimento não
+	// se vê
+	ondaMascaraMin = 0.22
 )
 
 // ondaInicio é o relógio das ondas: os dois trechos andam juntos.
@@ -799,10 +842,65 @@ type celulaOnda struct {
 	centro  f32.Point
 	mascara float32 // a mesma da malha: a onda some junto com ela
 	dist    float32 // 0 no canto de origem, ~1 na borda oposta
+	// lados: os que a célula tem (bit k = lado k); no trecho de baixo as
+	// da borda vão perdendo lados, e o traço aceso segue o mesmo desenho
+	lados uint8
+	call  op.CallOp
+	// acesos[n] é o traço azul da célula no nível n de intensidade (1 a
+	// 6), gravado na primeira vez que a onda precisa dele e guardado até
+	// as formas serem refeitas: o traço não é refeito a cada quadro, e a
+	// intensidade não vira camada de opacidade (cara, uma por célula).
+	acesos   [7]op.CallOp
+	temNivel uint8
 }
 
-// distOnda: no cartão a onda varre da direita para a esquerda, como a
-// malha dele se desfaz; no trecho de baixo ela sai do canto em arco.
+// faixaOnda é um pedaço da malha a uma distância [de, ate) do canto: as
+// células dele (índices em celulas) e a macro que desenha todas.
+type faixaOnda struct {
+	de, ate float32
+	celulas []int
+	call    op.CallOp
+}
+
+const nFaixasOnda = 32
+
+// agruparFaixas monta as faixas a partir das células já gravadas.
+func (m *trechoMalha) agruparFaixas(o *op.Ops) {
+	m.faixas = m.faixas[:0]
+	for f := 0; f < nFaixasOnda; f++ {
+		m.faixas = append(m.faixas, faixaOnda{
+			de: float32(f) / nFaixasOnda * 1.5, ate: float32(f+1) / nFaixasOnda * 1.5,
+		})
+	}
+	for i, c := range m.celulas {
+		f := min(max(int(c.dist/1.5*nFaixasOnda), 0), nFaixasOnda-1)
+		m.faixas[f].celulas = append(m.faixas[f].celulas, i)
+	}
+	for f := range m.faixas {
+		rec := op.Record(o)
+		for _, i := range m.faixas[f].celulas {
+			m.celulas[i].call.Add(o)
+		}
+		m.faixas[f].call = rec.Stop()
+	}
+}
+
+// acesoNivel devolve (gravando na primeira vez) o traço azul da célula no
+// nível n de intensidade.
+func (m *trechoMalha) acesoNivel(c *celulaOnda, n int, acende, pxDp float32) op.CallOp {
+	if c.temNivel&(1<<n) == 0 {
+		rec := op.Record(&m.ops)
+		a := acende * c.mascara * float32(n) / 6
+		paint.FillShape(&m.ops, comAlfa(tema.AzulCheio, float64(a)),
+			clip.Stroke{Path: caminhoHexLados(&m.ops, c.centro, malhaRaio*pxDp, c.lados), Width: 1.6 * pxDp}.Op())
+		c.acesos[n] = rec.Stop()
+		c.temNivel |= 1 << n
+	}
+	return c.acesos[n]
+}
+
+// distOnda: no cartão o anel varre da direita para a esquerda, como a
+// malha dele se desfaz; no trecho de baixo ele sai do canto em arco.
 func (m *trechoMalha) distOnda(ct f32.Point, w, h float32) float32 {
 	switch {
 	case m.cartao:
@@ -816,8 +914,8 @@ func (m *trechoMalha) distOnda(ct f32.Point, w, h float32) float32 {
 }
 
 // ondaAgora diz onde está a frente da onda; sem onda, quanto falta para
-// a próxima. A frente entra antes do canto e sai depois da borda, para a
-// faixa nascer e morrer fora da malha, sem estalo.
+// a próxima. A frente entra antes do canto e sai depois da borda, para o
+// anel nascer e morrer fora da malha, sem estalo.
 func ondaAgora(agora time.Time) (frente float32, ativa bool, falta time.Duration) {
 	fase := agora.Sub(ondaInicio) % ondaPeriodo
 	if fase >= ondaDuracao {
@@ -827,50 +925,83 @@ func ondaAgora(agora time.Time) (frente float32, ativa bool, falta time.Duration
 	return -2*ondaLargura + p*(1+4*ondaLargura), true, 0
 }
 
-func (m *trechoMalha) desenharOnda(gtx layout.Context) {
+// desenharOnda desenha a malha com a onda passando e devolve verdadeiro;
+// sem onda agora, não desenha nada, agenda o próximo quadro para quando
+// ela vier e devolve falso — aí quem chama usa a macro inteira.
+func (m *trechoMalha) desenharOnda(gtx layout.Context) bool {
 	if !movimentoLigado.Load() || !janelaFocada || len(m.celulas) == 0 {
-		return
+		return false
 	}
 	frente, ativa, falta := ondaAgora(gtx.Now)
 	if !ativa {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(falta)})
-		return
+		return false
 	}
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(ondaQuadro)})
-	// no escuro o azul sobre o fundo quase preto acende muito mais: a
-	// mesma tinta virava uma faixa saturada, e não um brilho
-	amp := float32(0.11)
+	acende := float32(0.55)
 	if tema.Escuro {
-		amp = 0.05
+		acende = 0.32
 	}
-	r := (malhaRaio - 3) * gtx.Metric.PxPerDp
 	defer clip.Rect{Max: m.tam}.Push(gtx.Ops).Pop()
-	for _, c := range m.celulas {
+	// além de 1,6 larguras a intensidade arredondada (kq) já dá zero
+	alcance := float32(ondaAlcance * ondaLargura)
+	for f := range m.faixas {
+		fx := &m.faixas[f]
+		if fx.ate < frente-alcance || fx.de > frente+alcance {
+			fx.call.Add(gtx.Ops)
+			continue
+		}
+		for _, i := range fx.celulas {
+			m.desenharCelulaOnda(gtx, &m.celulas[i], frente, acende)
+		}
+	}
+	m.callAcesas.Add(gtx.Ops)
+	return true
+}
+
+// desenharCelulaOnda desenha uma célula sob o anel: encolhida e com o
+// traço azul por cima, na intensidade de onde ela está no anel.
+func (m *trechoMalha) desenharCelulaOnda(gtx layout.Context, c *celulaOnda, frente, acende float32) {
+	{
 		x := (c.dist - frente) / ondaLargura
-		if x < -2.2 || x > 2.2 {
-			continue
+		// célula quase transparente (a borda da malha, que se desfaz):
+		// mexer nela não aparece e custa o mesmo, então fica parada
+		if x < -ondaAlcance || x > ondaAlcance || c.mascara < ondaMascaraMin {
+			c.call.Add(gtx.Ops)
+			return
 		}
-		a := amp * c.mascara * float32(math.Exp(float64(-x*x)))
-		if a < 0.008 {
-			continue
+		k := float32(math.Exp(float64(-x * x)))
+		// a escala anda em degraus de 1/6: a GPU guarda o contorno de
+		// cada forma por escala, e com poucas escalas que se repetem o
+		// quadro seguinte reaproveita o que este desenhou
+		n := int(math.Round(float64(k) * 6))
+		if n == 0 {
+			c.call.Add(gtx.Ops)
+			return
 		}
-		paint.FillShape(gtx.Ops, comAlfa(tema.AzulCheio, float64(a)), clip.Outline{Path: caminhoHex(gtx.Ops, c.centro, r)}.Op())
+		s := 1 - ondaEncolhe*float32(n)/6
+		t := op.Affine(f32.Affine2D{}.Scale(c.centro, f32.Pt(s, s))).Push(gtx.Ops)
+		c.call.Add(gtx.Ops)
+		if acende*c.mascara*float32(n)/6 >= 0.01 {
+			m.acesoNivel(c, n, acende, gtx.Metric.PxPerDp).Add(gtx.Ops)
+		}
+		t.Pop()
 	}
 }
 
-// caminhoHex é o hexágono de topo plano de centro c e raio r.
-func caminhoHex(o *op.Ops, c f32.Point, r float32) clip.PathSpec {
+// caminhoHexLados é o contorno do hexágono só com os lados marcados (bit k
+// = lado k, do vértice k ao k+1).
+func caminhoHexLados(o *op.Ops, c f32.Point, r float32, lados uint8) clip.PathSpec {
 	var p clip.Path
 	p.Begin(o)
 	for k := 0; k < 6; k++ {
-		pt := f32.Pt(c.X+r*hexCos[k], c.Y+r*hexSen[k])
-		if k == 0 {
-			p.MoveTo(pt)
-		} else {
-			p.LineTo(pt)
+		if lados&(1<<k) == 0 {
+			continue
 		}
+		k1 := (k + 1) % 6
+		p.MoveTo(f32.Pt(c.X+r*hexCos[k], c.Y+r*hexSen[k]))
+		p.LineTo(f32.Pt(c.X+r*hexCos[k1], c.Y+r*hexSen[k1]))
 	}
-	p.Close()
 	return p.End()
 }
 
