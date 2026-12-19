@@ -625,7 +625,10 @@ func (j *janelaBusca) quadro(gtx layout.Context, w *app.Window) layout.Dimension
 				// O fosco da janela principal (fundo = nil) não entra: é
 				// outra janela, outra goroutine, e o que está atrás é o
 				// desktop; quem o desfoca é o compositor.
-				pintarVidro(gtx, size, tinta, tema.Contorno, buscaRaio, nil)
+				// Translúcida de propósito (é a única: o vidro aqui é do
+				// compositor), mas sem brilho nem borda de luz — a mesma
+				// superfície chapada do resto do app.
+				superficie(gtx, size, tinta, tema.Contorno, buscaRaio)
 				return layout.Dimensions{Size: size}
 			}),
 			layout.Stacked(func(gtx layout.Context) layout.Dimensions {

@@ -5,9 +5,7 @@ import (
 	"image/color"
 	"math"
 
-	"gioui.org/f32"
 	"gioui.org/layout"
-	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 )
@@ -72,76 +70,34 @@ func atualizarFosco(gtx layout.Context, size image.Point) {
 	fosco.tam, fosco.escuro, fosco.pxDp, fosco.topo, fosco.ok = size, tema.Escuro, px, topo, true
 }
 
-// superficieVidro: vidro fosco. Por baixo, o fundo da janela desfocado;
-// por cima, a tinta (CardTinta nos cards), a mesma luz de superficieRelevo
-// e a borda. Com borda transparente, a borda é de LUZ: clara em cima,
-// apagando para baixo, como a quina de um vidro iluminado de cima — que
-// é de onde a sombra (sombra.go) diz que a luz vem.
+// superficieVidro: o fundo dos cartões que ficam direto na folha (os da
+// grade do Painel, o de boas-vindas, os painéis do SFTP e da execução em
+// massa). Até 2026-12-19 era vidro fosco — o fundo da janela desfocado por
+// baixo, a tinta por cima, um brilho descendo do topo e uma borda de luz
+// clara em cima e apagada embaixo —, e lia como efeito artificial (pedido
+// dele: "mais parecido com o ChamadoJá e a HexagonCall"). Hoje é SÓLIDO:
+// a cor da tinta sem transparência e uma borda de 1px — a da tinta pedida
+// ou, transparente, a CardBorda. O peso vem da sombra (sombra.go), que
+// cada cartão desenha por fora.
+//
+// A imagem fosca da folha (fosco, renderFosco) continua: é o fundo da
+// janela, não do cartão.
 func superficieVidro(gtx layout.Context, size image.Point, tinta, borda color.NRGBA, raioDp unit.Dp) {
-	var fundo *paint.ImageOp
-	if fosco.ok {
-		fundo = &fosco.img
-	}
-	pintarVidro(gtx, size, tinta, borda, raioDp, fundo)
-}
-
-func pintarVidro(gtx layout.Context, size image.Point, tinta, borda color.NRGBA, raioDp unit.Dp, fundo *paint.ImageOp) {
 	if size.X <= 0 || size.Y <= 0 {
 		return
 	}
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(raioDp))
-	molde := rr.Push(gtx.Ops)
-	if fundo != nil {
-		fundo.Add(gtx.Ops)
-		paint.PaintOp{}.Add(gtx.Ops)
+	tinta.A = 255
+	if borda.A == 0 {
+		borda = tema.CardBorda
 	}
-	paint.ColorOp{Color: tinta}.Add(gtx.Ops)
-	paint.PaintOp{}.Add(gtx.Ops)
-	molde.Pop()
-	brilhoRelevo(gtx, size, raioDp)
-
-	cima, baixo := rgba(0xffffff, 0.85), rgba(0x11161a, 0.10)
-	if tema.Escuro {
-		cima, baixo = rgba(0xffffff, 0.11), rgba(0xffffff, 0.03)
-	}
-	bordaDeLuz(gtx, rr, size, cima, baixo, borda)
+	superficie(gtx, size, tinta, borda, raioDp)
 }
 
-// bordaDeLuz: traço de 1px em degradê (cima → baixo), com uma borda
-// chapada opcional por cima — é assim que o hover do card ACRESCENTA a
-// Borda2 aos poucos sem a borda de luz sumir de uma vez.
-func bordaDeLuz(gtx layout.Context, rr clip.RRect, size image.Point, cima, baixo, borda color.NRGBA) {
-	traco := clip.Stroke{Path: rr.Path(gtx.Ops), Width: 1}.Op().Push(gtx.Ops)
-	paint.LinearGradientOp{
-		Stop1: f32.Pt(0, 0), Color1: cima,
-		Stop2: f32.Pt(0, float32(size.Y)), Color2: baixo,
-	}.Add(gtx.Ops)
-	paint.PaintOp{}.Add(gtx.Ops)
-	if borda.A > 0 {
-		paint.ColorOp{Color: borda}.Add(gtx.Ops)
-		paint.PaintOp{}.Add(gtx.Ops)
-	}
-	traco.Pop()
-}
-
-// superficieCartao: superfície OPACA (diálogo, menu, dica, splash) com a
-// mesma linguagem do vidro — brilho do topo e borda de luz —, mas sem
-// fundo desfocado: ela fica por cima de outros cards, e o fundo fosco
-// mostraria a janela "por trás" deles. No claro a borda é a Borda que
-// escurece para baixo (branco sobre branco não teria quina); no escuro,
-// luz no topo apagando.
+// superficieCartao: superfície do que flutua por cima da janela (diálogo,
+// menu, dica, splash): sólida, Flutuante, com a borda de 1px — o peso vem
+// da sombra de quem a chama (sombraElev).
 func superficieCartao(gtx layout.Context, size image.Point, raioDp unit.Dp) {
-	if size.X <= 0 || size.Y <= 0 {
-		return
-	}
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(raioDp))
-	paint.FillShape(gtx.Ops, tema.Cartao, rr.Op(gtx.Ops))
-	brilhoRelevo(gtx, size, raioDp)
-	cima, baixo := comAlfa(tema.Borda, 0.55), tema.Borda2
-	if tema.Escuro {
-		cima, baixo = rgba(0xffffff, 0.14), rgba(0xffffff, 0.05)
-	}
-	bordaDeLuz(gtx, rr, size, cima, baixo, transparente)
+	superficie(gtx, size, tema.Flutuante, tema.FlutuanteBorda, raioDp)
 }
 
 // ------------------------------------------------------------ CPU

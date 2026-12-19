@@ -3,8 +3,10 @@ package main
 import (
 	"image"
 	"sync"
+	"time"
 
 	"gioui.org/app"
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -126,7 +128,12 @@ func layoutModalEm(gtx layout.Context, th *material.Theme, w *app.Window) layout
 		}
 	}
 
-	veuVinheta(gtx, size)
+	entra := entradaModal(gtx, d)
+	veuVinheta(gtx, size, entra)
+	if btnFecharModal.Clicked(gtx) {
+		fecharDialogo()
+		return layout.Dimensions{}
+	}
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, tagModal)
@@ -151,21 +158,39 @@ func layoutModalEm(gtx layout.Context, th *material.Theme, w *app.Window) layout
 		gtx.Constraints.Min.Y = 0
 
 		macro := op.Record(gtx.Ops)
-		dims := layout.Inset{Top: 20, Bottom: 20, Left: 22, Right: 22}.Layout(gtx,
+		dims := layout.Inset{Top: 18, Bottom: 22, Left: 24, Right: 18}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(negrito(txt(th, fonteTitulo, unit.Sp(17), d.Titulo(), tema.Texto)).Layout),
-					layout.Rigid(layout.Spacer{Height: 14}.Layout),
+					// título e o X no canto, como o diálogo da central
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return d.Corpo(gtx, th)
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, negrito(txt(th, fonteTitulo, unit.Sp(17), d.Titulo(), tema.Texto)).Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return botaoFecharDialogo(gtx)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return d.Corpo(gtx, th)
+						})
 					}),
 				)
 			})
 		conteudo := macro.Stop()
 
-		// peso vem da SOMBRA, não de vidro: o cartão é opaco.
-		sombraElev(gtx, dims.Size, 16, &elevDialogo)
-		superficieCartao(gtx, dims.Size, 16)
+		// Cartão sólido, borda de 1px e o peso na SOMBRA — sem brilho nem
+		// borda de luz (ver superficieCartao). Na entrada, cresce a partir
+		// do centro e aparece junto com o véu.
+		if entra < 1 {
+			s := 0.96 + 0.04*entra
+			c := layout.FPt(dims.Size).Mul(0.5)
+			defer op.Affine(f32.Affine2D{}.Scale(c, f32.Pt(s, s))).Push(gtx.Ops).Pop()
+			defer paint.PushOpacity(gtx.Ops, entra).Pop()
+		}
+		sombraElev(gtx, dims.Size, 14, &elevDialogo)
+		superficieCartao(gtx, dims.Size, 14)
 		conteudo.Add(gtx.Ops)
 		return dims
 	})
@@ -204,20 +229,64 @@ func espaco(h unit.Dp) layout.FlexChild {
 
 var _ = image.Point{}
 
-// veuVinheta: o véu atrás do diálogo, mais fechado nas bordas que no
-// meio. Escurecimento chapado lia como uma película por cima do app; com
-// a vinheta o olho vai sozinho para o centro, onde o diálogo está, e o
-// app atrás continua reconhecível.
-func veuVinheta(gtx layout.Context, size image.Point) {
-	veu := tema.Palco
-	veu.A = 120
-	paint.FillShape(gtx.Ops, veu, clip.Rect{Max: size}.Op())
-	borda := tema.Palco
-	borda.A = 80
-	// gradCSS usa a convenção de ângulo do CSS: 180° desce do topo, 0°
-	// sobe da base, 90° vai da esquerda, 270° vem da direita.
-	gradCSS(gtx, size, 180, borda, 0, transparente, 0.4)
-	gradCSS(gtx, size, 0, borda, 0, transparente, 0.4)
-	gradCSS(gtx, size, 90, borda, 0, transparente, 0.3)
-	gradCSS(gtx, size, 270, borda, 0, transparente, 0.3)
+// veuVinheta: o véu atrás do diálogo. Era uma vinheta (mais fechada nas
+// bordas, em degradê); desde 2026-12-19 é chapado, como o das centrais do
+// ChamadoJá e da HexagonCall: junto do cartão sólido a vinheta lia como
+// efeito. a: de 0 a 1, para entrar junto com o cartão.
+func veuVinheta(gtx layout.Context, size image.Point, a float32) {
+	alfa := float32(0.34)
+	if tema.Escuro {
+		alfa = 0.52
+	}
+	paint.FillShape(gtx.Ops, comAlfa(tema.Palco, float64(alfa*a)), clip.Rect{Max: size}.Op())
+}
+
+// A entrada do diálogo: aparece e cresce de 96% a 100% em duracaoEntrada,
+// saída suave — o "zoom-in" do diálogo da central. Sem movimento no
+// sistema (movimento.go), aparece de uma vez. modalEntrou guarda QUAL
+// diálogo já entrou: trocar de diálogo (cofre depois do editor de
+// conexão, por exemplo) anima o novo.
+const duracaoEntrada = 180 * time.Millisecond
+
+var (
+	modalEntrou   dialogo
+	modalEntrouEm time.Time
+	// btnFecharModal: o X do canto do diálogo (o Esc faz o mesmo)
+	btnFecharModal widget.Clickable
+)
+
+func entradaModal(gtx layout.Context, d dialogo) float32 {
+	if d != modalEntrou {
+		modalEntrou, modalEntrouEm = d, gtx.Now
+	}
+	if !movimentoLigado.Load() {
+		return 1
+	}
+	p := float32(gtx.Now.Sub(modalEntrouEm)) / float32(duracaoEntrada)
+	if p >= 1 {
+		return 1
+	}
+	gtx.Execute(op.InvalidateCmd{})
+	if p < 0 {
+		p = 0
+	}
+	return 1 - (1-p)*(1-p)*(1-p) // saída suave (cúbica)
+}
+
+// botaoFecharDialogo é o X do canto do diálogo: discreto (Fraco), com véu
+// no hover — fechar um diálogo não destrói nada, então nada de vermelho.
+func botaoFecharDialogo(gtx layout.Context) layout.Dimensions {
+	return btnFecharModal.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		lado := gtx.Dp(28)
+		gtx.Constraints = layout.Exact(image.Pt(lado, lado))
+		pointer.CursorPointer.Add(gtx.Ops)
+		cor := tema.Fraco
+		if btnFecharModal.Hovered() {
+			cor = tema.Texto
+			superficie(gtx, gtx.Constraints.Min, tinta(tema.Texto, 0.07), transparente, 8)
+		}
+		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return icone(gtx, iconeFechar, cor, 17)
+		})
+	})
 }

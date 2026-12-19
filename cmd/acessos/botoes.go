@@ -49,11 +49,12 @@ func (p pesoBotao) cores(hover bool) (fundo, borda, texto color.NRGBA) {
 		}
 		return f, transparente, hex(0xffffff)
 	case pesoSutil:
-		f, b := transparente, tema.CardBorda
+		// sem borda: só texto, com fundo no hover (o "ghost" da central)
+		f := transparente
 		if hover {
-			f, b = tinta(tema.Texto, 0.06), tema.Borda2
+			f = tinta(tema.Texto, 0.07)
 		}
-		return f, b, tema.Sec
+		return f, transparente, tema.Sec
 	default: // neutro
 		f, b := tema.Elevado, tema.CardBorda
 		if hover {
@@ -98,11 +99,11 @@ func caixaBotao(gtx layout.Context, th *material.Theme, btn *widget.Clickable,
 		}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				superficieRelevo(gtx, gtx.Constraints.Min, fundo, borda, 10)
+				superficieRelevo(gtx, gtx.Constraints.Min, fundo, borda, 9)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.Y = gtx.Dp(36)
+				gtx.Constraints.Min.Y = gtx.Dp(34)
 				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Left: 16, Right: 16}.Layout(gtx,
 						negrito(txt(th, fonteSans, unit.Sp(13), rot, texto)).Layout)

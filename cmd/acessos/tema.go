@@ -98,6 +98,10 @@ type Tema struct {
 	// CardTinta/CardTintaH: a tinta do card sobre a folha (fosca por
 	// baixo), em repouso e sob o mouse; CardBorda, a borda dele.
 	CardTinta, CardTintaH, CardBorda color.NRGBA
+	// Flutuante: o que fica POR CIMA da janela — diálogo, menu, dica,
+	// splash. Sólido, com borda de 1px e sombra; no escuro um degrau mais
+	// claro que a página, que é o que o destaca sem brilho nenhum.
+	Flutuante, FlutuanteBorda color.NRGBA
 	// PainelTinta: a tinta dos cartões GRANDES (os dois lados do SFTP, o
 	// painel do que rodar na execução em massa). No claro, a CardTinta
 	// quase sólida num cartão da altura da janela virava uma parede branca
@@ -195,6 +199,7 @@ var temaClaro = Tema{
 	// Mais opaco e com borda mais firme que na primeira versão da 2.9:
 	// no claro os cards liam "sem peso", quase da cor da folha.
 	CardTinta: rgba(0xffffff, 0.90), CardTintaH: rgba(0xffffff, 1.0), CardBorda: hex(0xc9d2dd),
+	Flutuante: hex(0xffffff), FlutuanteBorda: hex(0xd3dae3),
 	PainelTinta: rgba(0xffffff, 0.58),
 	Escuro:      false,
 }
@@ -265,6 +270,7 @@ var temaEscuro = Tema{
 	Brilho:   rgba(0x4263eb, 0.13), BrilhoVeu: transparente,
 	Elevado: hex(0x2a323d), Afundado: hex(0x11161c),
 	CardTinta: rgba(0x1e242d, 0.74), CardTintaH: rgba(0x1c222a, 0.96), CardBorda: hex(0x29313b),
+	Flutuante: hex(0x1c222a), FlutuanteBorda: hex(0x2e3640),
 	PainelTinta: rgba(0x1e242d, 0.74),
 	Escuro:      true,
 }
@@ -519,51 +525,13 @@ func superficie(gtx layout.Context, size image.Point, fundo, borda color.NRGBA, 
 	}
 }
 
-// superficieRelevo é a superficie com um pouco de luz: um brilho que
-// desce do topo e some antes do meio, e um fio de 1px de luz na borda
-// de cima. É o que tira o "chapado" de cartão, diálogo, menu e botão —
-// a cor base continua a mesma (o alfa do brilho é baixo), só deixa de
-// ser um bloco de cor único. Campo de texto, chip e item de lista não
-// usam: neles o brilho vira ruído.
+// superficieRelevo: o fundo dos botões. Era a superficie com um brilho
+// descendo do topo e um fio de luz na borda de cima; desde 2026-12-19 é
+// chapada, como os botões da central do ChamadoJá e da HexagonCall — o
+// brilho lia como efeito artificial (pedido dele). O peso de um botão vem
+// da cor e da borda, não de luz.
 func superficieRelevo(gtx layout.Context, size image.Point, fundo, borda color.NRGBA, raioDp unit.Dp) {
-	if size.X <= 0 || size.Y <= 0 {
-		return
-	}
 	superficie(gtx, size, fundo, borda, raioDp)
-	brilhoRelevo(gtx, size, raioDp)
-}
-
-// brilhoRelevo é a luz de superficieRelevo sem o fundo: o degradê que
-// desce do topo e o fio de 1px na borda de cima. Separado para o vidro
-// fosco (vidro.go) pôr a mesma luz por cima da tinta dele.
-func brilhoRelevo(gtx layout.Context, size image.Point, raioDp unit.Dp) {
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(raioDp))
-	molde := rr.Push(gtx.Ops)
-	luz := rgba(0xffffff, 0.09)
-	if tema.Escuro {
-		// Bem mais baixo que no claro: o Gio compõe em linear e branco
-		// translúcido sobre fundo escuro sai muito mais claro que a
-		// conta em sRGB (mesmo aviso de Vidro2, acima) — a 0,05 o card
-		// virava um bloco cinza lavado.
-		luz = rgba(0xffffff, 0.018)
-	}
-	alt := size.Y / 2
-	if alt < gtx.Dp(12) {
-		alt = size.Y
-	}
-	paint.LinearGradientOp{
-		Stop1: f32.Pt(0, 0), Color1: luz,
-		Stop2: f32.Pt(0, float32(alt)), Color2: transparente,
-	}.Add(gtx.Ops)
-	paint.PaintOp{}.Add(gtx.Ops)
-	fio := rgba(0xffffff, 0.45)
-	if tema.Escuro {
-		fio = rgba(0xffffff, 0.05)
-	}
-	paint.FillShape(gtx.Ops, fio, clip.Rect{
-		Min: image.Pt(gtx.Dp(raioDp), 0), Max: image.Pt(size.X-gtx.Dp(raioDp), 1),
-	}.Op())
-	molde.Pop()
 }
 
 // icone desenha um ícone vetorial Material. Ícone de verdade, não glifo de
