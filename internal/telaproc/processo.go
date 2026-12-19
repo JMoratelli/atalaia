@@ -206,8 +206,24 @@ func Iniciar(protocolo string) (*Processo, error) {
 	return p, nil
 }
 
+// executavelSessao é quem roda o processo da sessão: o próprio app. Só os
+// testes trocam (TrocarExecutavelParaTeste), para rodar a sessão de um
+// pacote já montado — o Flatpak, ou o .exe no Wine.
+var executavelSessao = os.Executable
+
+// TrocarExecutavelParaTeste faz Iniciar rodar o processo da sessão por
+// `caminho` em vez do próprio executável. Existe para os testes que
+// conferem um pacote montado contra servidores locais (ver
+// scripts/sessao-flatpak.sh e scripts/sessao-wine.sh); o app não chama.
+// Devolve quem desfaz a troca.
+func TrocarExecutavelParaTeste(caminho string) (voltar func()) {
+	antes := executavelSessao
+	executavelSessao = func() (string, error) { return caminho, nil }
+	return func() { executavelSessao = antes }
+}
+
 func iniciar(protocolo string) (*Processo, error) {
-	exe, err := os.Executable()
+	exe, err := executavelSessao()
 	if err != nil {
 		return nil, fmt.Errorf("não achei o próprio executável: %w", err)
 	}

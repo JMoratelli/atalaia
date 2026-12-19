@@ -36,6 +36,7 @@ import (
 
 func rdpLocal(t *testing.T) telaproc.Ligacao {
 	t.Helper()
+	sessaoExterna(t)
 	bin, err := exec.LookPath("sfreerdp-server3")
 	if err != nil {
 		t.Skip("sem o servidor de exemplo do FreeRDP (sfreerdp-server3)")
@@ -125,7 +126,14 @@ func TestRDPLocalTelaQuadrosEQueda(t *testing.T) {
 		}
 	}
 
-	// o processo da sessão morre a ferro: o principal percebe e religa
+	// o processo da sessão morre a ferro: o principal percebe e religa.
+	// Com o processo da sessão por um roteiro, o PID é o do lançador (o
+	// flatpak-builder não leva junto o app do sandbox): essa metade é do
+	// app, não da biblioteca, e fica para o binário de teste.
+	if os.Getenv("ACESSOS_TESTE_SESSAO") != "" {
+		proc.Encerrar()
+		return
+	}
 	if err := matarAFerro(proc.PID()); err != nil {
 		t.Fatal(err)
 	}

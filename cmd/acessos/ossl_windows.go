@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 // ajustarOpenSSL aponta o OPENSSL_MODULES para a pasta ossl-modules que o
@@ -61,4 +64,35 @@ func ajustarOpenSSL() {
 	if err := os.Setenv("OPENSSL_MODULES", dir); err != nil {
 		fmt.Fprintf(os.Stderr, "OPENSSL_MODULES: %v\n", err)
 	}
+	if err := putenvCRT("OPENSSL_MODULES", dir); err != nil {
+		fmt.Fprintf(os.Stderr, "OPENSSL_MODULES (UCRT): %v\n", err)
+	}
+}
+
+// putenvCRT grava também na cópia do ambiente que a UCRT guarda. O
+// os.Setenv do Go chama o SetEnvironmentVariableW, que muda o ambiente do
+// PROCESSO — o que os filhos herdam —, mas a UCRT tira uma cópia na
+// partida e o getenv lê dela; a libcrypto lê o OPENSSL_MODULES pelo
+// getenv. Sem isto o ajuste valia só para os processos criados depois,
+// nunca para o próprio. Dava certo no app porque quem conecta é o processo
+// da sessão, filho dele, que nasce com a variável herdada; um processo da
+// sessão iniciado por outro (um teste rodando o .exe no Wine) ficava sem
+// MD4 e RC4 — e sem NTLM. Visto em 2026-12-19.
+func putenvCRT(nome, valor string) error {
+	proc := windows.NewLazySystemDLL("ucrtbase.dll").NewProc("_wputenv_s")
+	if err := proc.Find(); err != nil {
+		return err
+	}
+	n, err := windows.UTF16PtrFromString(nome)
+	if err != nil {
+		return err
+	}
+	v, err := windows.UTF16PtrFromString(valor)
+	if err != nil {
+		return err
+	}
+	if r, _, _ := proc.Call(uintptr(unsafe.Pointer(n)), uintptr(unsafe.Pointer(v))); r != 0 {
+		return fmt.Errorf("_wputenv_s: errno %d", r)
+	}
+	return nil
 }

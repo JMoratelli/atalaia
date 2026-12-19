@@ -150,6 +150,28 @@
     autoreconnect quebrados —, e isso é silêncio, não erro (ver
     `cmd/acessos/ossl_windows.go`).
 
+- **Conferir o PACOTE montado, e não só o código** (2026-12-19). Os
+  testes que sobem servidor local (`sshdlocal_test.go`, `rdplocal_test.go`
+  com o `sfreerdp-server3`, `vnclocal_test.go` com um RFB mínimo) rodam
+  sempre, mas ligam no FreeRDP/libvncclient DO SISTEMA. Para conferir as
+  bibliotecas que vão no Flatpak e no instalador, rodar os de RDP e VNC com
+  o processo da sessão vindo do pacote:
+  `ACESSOS_TESTE_SESSAO=$PWD/scripts/sessao-flatpak.sh` (depois do
+  `./build.sh`) ou `.../scripts/sessao-wine.sh` (depois do
+  `scripts/build-windows.sh`; instruções no cabeçalho), com
+  `go test -run 'RDPLocal|VNCLocal' -v ./cmd/acessos/`. No Wine, a linha
+  "LEGACY provider failed to load" no log quer dizer Windows sem NTLM. Foi
+  assim que apareceram as duas de baixo:
+
+  - **Go 1.27.4 em diante recusa `.a` com LTO nas pastas `-L`** ("disallowed
+    LTO section .llvmbc"): a correção das injeções de flag no cgo vasculha
+    o diretório inteiro, e o MSYS2 traz uma `libdovi.a` assim pela cadeia
+    do FreeRDP. O passo 1c do `build-windows.sh` apaga os `.a` soltos do
+    sysroot (o app liga nas DLLs pelos `.dll.a`).
+  - **`os.Setenv` no Windows não chega ao `getenv` da UCRT**, que é por onde
+    a libcrypto lê o `OPENSSL_MODULES`: valia só para os processos filhos.
+    `ajustarOpenSSL` grava também com `_wputenv_s` (ver `ossl_windows.go`).
+
 - **Pegadinhas de MAIS DE UMA JANELA (achadas em 2026-09-20, ao pôr a
   sessão remota em janela própria).** Todas têm a mesma forma: com uma
   janela só elas não existem, e a segunda janela as acorda de uma vez.

@@ -17,6 +17,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -49,8 +50,24 @@ func (f formatoRFB) pixel(c [3]byte) []byte {
 	return b
 }
 
+// sessaoExterna: com ACESSOS_TESTE_SESSAO apontando um roteiro
+// (scripts/sessao-flatpak.sh, scripts/sessao-wine.sh), os testes locais de
+// RDP e VNC rodam o processo da sessão de um pacote já montado em vez do
+// próprio binário de teste — é como se confere o FreeRDP e o libvncclient
+// que vão DENTRO do Flatpak e do instalador do Windows.
+func sessaoExterna(t *testing.T) bool {
+	p := os.Getenv("ACESSOS_TESTE_SESSAO")
+	if p == "" {
+		return false
+	}
+	t.Cleanup(telaproc.TrocarExecutavelParaTeste(p))
+	t.Logf("processo da sessão por %s", p)
+	return true
+}
+
 func servidorVNCLocal(t *testing.T) telaproc.Ligacao {
 	t.Helper()
+	sessaoExterna(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
