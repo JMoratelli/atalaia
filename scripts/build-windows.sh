@@ -157,6 +157,16 @@ FIM
     echo "$querVNC" > "$carimboVNC"
 fi
 
+# 1c. Fora com os .a soltos do sysroot. Do Go 1.27.4 em diante (correção
+#     das injeções de flag no cgo, GO-2026-6848 a 6858) o go build
+#     vasculha CADA pasta -L e recusa arquivo de biblioteca com bitcode de
+#     LTO (seção .llvmbc) — e o MSYS2 traz, pela cadeia do FreeRDP (ffmpeg
+#     → libplacebo), uma libdovi.a assim: "disallowed LTO section". Nada
+#     aqui é ligado estático: o app liga nas DLLs pelas bibliotecas de
+#     importação (.dll.a), que ficam. Roda a cada build porque o sysroot é
+#     reaproveitado e pode ter vindo de antes desta regra.
+find "$SYSROOT/lib" -maxdepth 1 -name '*.a' ! -name '*.dll.a' -delete
+
 # 2. ícone: um .ico multi-resolução a partir do mesmo SVG do Linux, para
 #    não haver duas artes divergindo com o tempo.
 ICO=$SAIDA/acessos.ico
