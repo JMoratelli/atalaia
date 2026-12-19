@@ -250,8 +250,14 @@
   as correções" eram verdade ao mesmo tempo.
 
   - **Última checagem: 2026-12-19.** Próxima: a partir de 2027-01-19.
-    Nada atualizado ainda: tudo abaixo espera o ok.
-    - **[PEDE PROVIDÊNCIA] FreeRDP 3.32.2 → 3.34.2** (Flatpak e sysroot
+    Tudo abaixo SUBIU no mesmo dia, com o ok dele ("todos, vamos
+    testando"): FreeRDP 3.34.2 (Flatpak; Windows pelo sysroot novo, com
+    OpenSSL 4.1.1), os três patches do libvncclient (Flatpak e Windows),
+    os três do Gio, Go 1.27.5 no manifesto e os módulos Go (x/crypto 0.62:
+    nenhum host do known_hosts usa ssh-dss). Cada troca de FreeRDP, libvnc,
+    x/crypto ou pkg/sftp agora passa pelos testes que sobem servidor local
+    (`sshdlocal_test.go`, `rdplocal_test.go`), no `go test` e no CI.
+    - **[FEITO] FreeRDP 3.32.2 → 3.34.2** (Flatpak e sysroot
       Windows). ~70 advisories desde 20/10, sem CVE ainda (só GHSA), todos
       corrigidos até a 3.34.0; vários no caminho que usamos: OpaqueRect
       com escrita fora do bitmap (GHSA-2hm9-2h5q-x525, alta), Progressive
