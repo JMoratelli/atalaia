@@ -90,6 +90,32 @@ def tarball(sha, nome):
     return achados[0] if achados else None
 
 
+def fonte_do_manifesto(trecho):
+    """(versão, nome do arquivo, sha256) da fonte do manifesto cuja url tem
+    o trecho. Lido do manifesto, e não escrito aqui: com a versão fixa no
+    gerador, a troca do FreeRDP 3.32.2 pela 3.34.2 (2026-12-19) deixou a
+    tabela na versão velha e o texto da licença fora do arquivo."""
+    linhas = ler(os.path.join(RAIZ, "flatpak/org.jj.Acessos.yml")).split("\n")
+    for i, l in enumerate(linhas):
+        m = re.match(r"\s*url:\s*(\S+)", l)
+        if not m or trecho not in m.group(1):
+            continue
+        sha = re.match(r"\s*sha256:\s*(\S+)", linhas[i + 1]).group(1)
+        nome = m.group(1).rsplit("/", 1)[1]
+        versao = re.search(r"(\d+(?:\.\d+)+)\.tar", nome).group(1)
+        return versao, nome, sha
+    sys.exit(f"avisos-terceiros: {trecho} não está no manifesto")
+
+
+def tarball_obrigatorio(sha, nome):
+    """O tarball tem de estar no cache: sem ele o texto da licença sairia do
+    arquivo calado. Rodar depois do ./build.sh."""
+    t = tarball(sha, nome)
+    if not t:
+        sys.exit(f"avisos-terceiros: {nome} ({sha[:12]}…) não está em .flatpak-builder/downloads; rode ./build.sh antes")
+    return t
+
+
 def de_tarball(caminho, sufixo):
     with tarfile.open(caminho) as t:
         for m in t.getmembers():
@@ -209,14 +235,15 @@ def main():
     w("")
     w("| Componente | Versão | Licença | Para que serve |")
     w("|---|---|---|---|")
-    frdp = tarball("9ccb8357bf0188044a460de775c7ea289ca7d2a2a917eca0f0a7c4dc9c8b08ea", "3.32.2.tar.gz")
-    vnc = tarball("62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7", "LibVNCServer-0.9.15.tar.gz")
-    w("| [FreeRDP](https://www.freerdp.com) | 3.32.2 | Apache-2.0 | o cliente RDP |")
-    w("| [LibVNCServer / LibVNCClient](https://libvnc.github.io) | 0.9.15, com três correções de segurança (ver `flatpak/patches/libvncserver/`) | GPL-2.0-or-later | o cliente VNC |")
-    if frdp:
-        textos.append(("FreeRDP", de_tarball(frdp, "/LICENSE")))
-    if vnc:
-        textos.append(("LibVNCServer / LibVNCClient", de_tarball(vnc, "/COPYING")))
+    v_frdp, n_frdp, sha_frdp = fonte_do_manifesto("FreeRDP/FreeRDP/")
+    v_vnc, n_vnc, sha_vnc = fonte_do_manifesto("LibVNC/libvncserver/")
+    frdp = tarball_obrigatorio(sha_frdp, n_frdp)
+    vnc = tarball_obrigatorio(sha_vnc, n_vnc)
+    correcoes = len(glob.glob(os.path.join(RAIZ, "flatpak/patches/libvncserver/*.patch")))
+    w(f"| [FreeRDP](https://www.freerdp.com) | {v_frdp} | Apache-2.0 | o cliente RDP |")
+    w(f"| [LibVNCServer / LibVNCClient](https://libvnc.github.io) | {v_vnc}, com {correcoes} correções de segurança (ver `flatpak/patches/libvncserver/`) | GPL-2.0-or-later | o cliente VNC |")
+    textos.append(("FreeRDP", de_tarball(frdp, "/LICENSE")))
+    textos.append(("LibVNCServer / LibVNCClient", de_tarball(vnc, "/COPYING")))
     w("")
 
     w("## Bibliotecas do instalador do Windows")

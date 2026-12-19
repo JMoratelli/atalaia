@@ -10,7 +10,7 @@ builds de fato empacotam; não edite à mão.
 
 | Componente | Versão | Licença | Para que serve |
 |---|---|---|---|
-| [Go](https://go.dev) (compilador e biblioteca padrão) | go1.27.3 | BSD-3-Clause | a linguagem do app |
+| [Go](https://go.dev) (compilador e biblioteca padrão) | go1.27.5 | BSD-3-Clause | a linguagem do app |
 | [gio.tools/icons](https://pkg.go.dev/gio.tools/icons) | v0.0.0-20240708021058-44790e75e701 | Unlicense (domínio público) | os ícones (Material Design Icons, do Google, Apache-2.0) |
 | [gioui.org](https://pkg.go.dev/gioui.org) | fork local (v0.10.3) | Unlicense ou MIT | a interface, desenhada na GPU (fork com os patches do projeto) |
 | [gioui.org/shader](https://pkg.go.dev/gioui.org/shader) | v1.0.9 | Unlicense ou MIT | shaders do Gio |
@@ -20,13 +20,13 @@ builds de fato empacotam; não edite à mão.
 | [github.com/godbus/dbus/v5](https://pkg.go.dev/github.com/godbus/dbus/v5) | v5.2.4 | BSD-2-Clause | portais do Linux (atalho global, segundo plano) |
 | [github.com/hinshun/vt10x](https://pkg.go.dev/github.com/hinshun/vt10x) | fork local (v0.0.0-20220301184237-5011da428d02) | MIT | o emulador de terminal do SSH (fork com patches) |
 | [github.com/kr/fs](https://pkg.go.dev/github.com/kr/fs) | v0.1.0 | BSD-3-Clause | usado pelo sftp |
-| [github.com/pkg/sftp](https://pkg.go.dev/github.com/pkg/sftp) | v1.13.12 | BSD-2-Clause | transferência de arquivos (SFTP) |
-| [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto) | v0.57.0 | BSD-3-Clause | o cliente SSH |
+| [github.com/pkg/sftp](https://pkg.go.dev/github.com/pkg/sftp) | v1.13.13 | BSD-2-Clause | transferência de arquivos (SFTP) |
+| [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto) | v0.62.0 | BSD-3-Clause | o cliente SSH |
 | [golang.org/x/exp/shiny](https://pkg.go.dev/golang.org/x/exp/shiny) | v0.0.0-20250408133849-7e4ce0ab07d0 | BSD-3-Clause | usado pelo Gio |
-| [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | v0.47.0 | BSD-3-Clause | imagens (usado pela composição de texto) |
-| [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) | v0.59.0 | BSD-3-Clause | sonda de vida (ICMP) |
-| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | v0.49.0 | BSD-3-Clause | chamadas de sistema |
-| [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | v0.43.0 | BSD-3-Clause | texto e codificações |
+| [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | v0.49.0 | BSD-3-Clause | imagens (usado pela composição de texto) |
+| [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) | v0.65.0 | BSD-3-Clause | sonda de vida (ICMP) |
+| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | v0.51.0 | BSD-3-Clause | chamadas de sistema |
+| [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | v0.45.0 | BSD-3-Clause | texto e codificações |
 | [IBM Plex Sans, Sans Condensed e Mono](https://github.com/IBM/plex) (fonte) | | OFL-1.1 | texto de apoio e terminal |
 | [Sora](https://github.com/sora-xor/sora-font) (fonte) | | OFL-1.1 | títulos |
 | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (fonte) | | OFL-1.1 | texto da interface |
@@ -39,8 +39,8 @@ parte pelo Flatpak, e não é distribuído por nós.
 
 | Componente | Versão | Licença | Para que serve |
 |---|---|---|---|
-| [FreeRDP](https://www.freerdp.com) | 3.32.2 | Apache-2.0 | o cliente RDP |
-| [LibVNCServer / LibVNCClient](https://libvnc.github.io) | 0.9.15, com três correções de segurança (ver `flatpak/patches/libvncserver/`) | GPL-2.0-or-later | o cliente VNC |
+| [FreeRDP](https://www.freerdp.com) | 3.34.2 | Apache-2.0 | o cliente RDP |
+| [LibVNCServer / LibVNCClient](https://libvnc.github.io) | 0.9.15, com 6 correções de segurança (ver `flatpak/patches/libvncserver/`) | GPL-2.0-or-later | o cliente VNC |
 
 ## Bibliotecas do instalador do Windows
 
@@ -52,83 +52,84 @@ Os textos completos destas licenças vão no próprio instalador, na pasta
 
 | Pacote | Versão | Licença (como o MSYS2 declara) | DLLs |
 |---|---|---|---|
-| [aom](https://aomedia.org/) | 3.15.2-1 | BSD-2-Clause | libaom.dll |
-| [brotli](https://github.com/google/brotli) | 1.2.0-1 | MIT | libbrotlicommon.dll, libbrotlidec.dll, libbrotlienc.dll |
+| [aom](https://aomedia.org/) | 3.15.3-1 | BSD-2-Clause | libaom.dll |
+| [brotli](https://github.com/google/brotli) | 1.2.1-2 | MIT | libbrotlicommon.dll, libbrotlidec.dll, libbrotlienc.dll |
 | [bzip2](https://sourceware.org/bzip2/) | 1.0.8-4 | custom | libbz2-1.dll |
 | [cairo](https://cairographics.org/) | 1.18.6-2 | LGPL-2.1-or-later OR MPL-1.1 | libcairo-2.dll, libcairo-gobject-2.dll |
 | [cjson](https://github.com/DaveGamble/cJSON) | 1.7.19-1 | MIT | libcjson-1.dll |
-| [dav1d](https://code.videolan.org/videolan/dav1d) | 1.5.4-1 | BSD-2-Clause | libdav1d-7.dll |
-| [expat](https://libexpat.github.io/) | 2.9.0-1 | MIT | libexpat-1.dll |
-| [ffmpeg](https://ffmpeg.org/) | 9.0.2-1 | GPL-3.0-or-later | avcodec-63.dll, avutil-61.dll, swresample-7.dll, swscale-10.dll |
-| [fontconfig](https://wiki.freedesktop.org/www/Software/fontconfig/) | 2.18.3-1 | custom | libfontconfig-1.dll |
-| [freerdp](https://www.freerdp.com/) | 3.32.2-1 | Apache-2.0 | libfreerdp-client3.dll, libfreerdp3.dll, libwinpr3.dll |
+| [dav1d](https://code.videolan.org/videolan/dav1d) | 1.5.5-1 | BSD-2-Clause | libdav1d-7.dll |
+| [expat](https://libexpat.github.io/) | 2.11.0-1 | MIT | libexpat-1.dll |
+| [ffmpeg](https://ffmpeg.org/) | 9.1-3 | GPL-3.0-or-later | avcodec-63.dll, avutil-61.dll, swresample-7.dll, swscale-10.dll |
+| [fontconfig](https://wiki.freedesktop.org/www/Software/fontconfig/) | 2.18.4-1 | custom | libfontconfig-1.dll |
+| [freerdp](https://www.freerdp.com/) | 3.34.2-1 | Apache-2.0 | libfreerdp-client3.dll, libfreerdp3.dll, libwinpr3.dll |
 | [freetype](https://www.freetype.org/) | 2.15.0-1 | GPL-2.0-or-later OR FTL | libfreetype-6.dll |
-| [fribidi](https://github.com/fribidi/fribidi) | 1.0.17-1 | LGPL-2.1-or-later | libfribidi-0.dll |
+| [fribidi](https://github.com/fribidi/fribidi) | 1.0.18-1 | LGPL-2.1-or-later | libfribidi-0.dll |
 | [gdk-pixbuf2](https://gitlab.gnome.org/GNOME/gdk-pixbuf) | 2.44.8-1 | LGPL-2.1-or-later | libgdk_pixbuf-2.0-0.dll |
 | [gettext-runtime](https://www.gnu.org/software/gettext/) | 1.0-1 | GPL-3.0-or-later AND LGPL-2.1-or-later | libintl-8.dll |
-| [glib2](https://gitlab.gnome.org/GNOME/glib) | 2.90.1-1 | LGPL-2.1-or-later | libgio-2.0-0.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll |
-| [gmp](https://gmplib.org/) | 6.3.0-2 | LGPL3 / GPL | libgmp-10.dll |
-| [gnutls](https://www.gnutls.org/) | 3.8.13-3 | GPL-3.0-or-later / LGPL-2.1-or-later | libgnutls-30.dll |
+| [glib2](https://gitlab.gnome.org/GNOME/glib) | 2.90.3-1 | LGPL-2.1-or-later | libgio-2.0-0.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll |
+| [gmp](https://gmplib.org/) | 6.3.0-3 | LGPL-3.0-or-later AND GPL-2.0-or-later | libgmp-10.dll |
+| [gnutls](https://www.gnutls.org/) | 3.8.14-1 | GPL-3.0-or-later / LGPL-2.1-or-later | libgnutls-30.dll |
 | [graphite2](https://github.com/silnrsi/graphite) | 1.3.15-1 | LGPL-2.1-or-later | libgraphite2.dll |
 | [gsm](https://www.quut.com/gsm/) | 1.0.24-1 | custom | libgsm.dll |
-| [harfbuzz](https://harfbuzz.github.io/) | 14.6.0-1 | MIT | libharfbuzz-0.dll |
+| [harfbuzz](https://harfbuzz.github.io/) | 15.2.0-2 | MIT | libharfbuzz-0.dll |
 | [highway](https://github.com/google/highway) | 1.4.0-3 | Apache-2.0 | libhwy.dll |
-| [jbigkit](https://www.cl.cam.ac.uk/~mgk25/jbigkit/) | 2.1-6 | GPL-2.0 | libjbig-0.dll |
-| [lame](https://lame.sourceforge.io/) | 3.100-3 | LGPL | libmp3lame-0.dll |
-| [lcms2](https://www.littlecms.com/color-engine/) | 2.19.1-1 | MIT AND GPL-3.0-or-later | liblcms2-2.dll |
-| [lerc](https://github.com/Esri/lerc) | 4.1.1-1 | Apache-2.0 | liblerc.dll |
+| [jbigkit](https://www.cl.cam.ac.uk/~mgk25/jbigkit/) | 2.2-1 | GPL-2.0 | libjbig-0.dll |
+| [lame](https://lame.sourceforge.io/) | 4.1-1 | LGPL | libmp3lame-0.dll |
+| [lcms2](https://www.littlecms.com/color-engine/) | 2.20-1 | MIT AND GPL-3.0-or-later | liblcms2-2.dll |
+| [lerc](https://github.com/Esri/lerc) | 4.3.1-1 | Apache-2.0 | liblerc.dll |
 | [libdatrie](https://linux.thai.net/projects/datrie) | 0.2.14-1 | LGPL | libdatrie-1.dll |
-| [libdeflate](https://github.com/ebiggers/libdeflate) | 1.26-1 | MIT | libdeflate.dll |
-| [libffi](https://sourceware.org/libffi) | 3.8.0-1 | MIT | libffi-8.dll |
-| [libgcc](https://gcc.gnu.org) | 16.2.0-6 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libgcc_s_seh-1.dll |
-| [libgcrypt](https://gnupg.org) | 1.12.4-1 | LGPL-2.1-or-later AND GPL-2.0-or-later | libgcrypt-20.dll |
-| [libgomp](https://gcc.gnu.org) | 16.2.0-6 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libgomp-1.dll |
-| [libgpg-error](https://gnupg.org) | 1.61-1 | LGPL-2.1-or-later | libgpg-error-0.dll |
-| [libiconv](https://www.gnu.org/software/libiconv/) | 1.19-1 | LGPL-2.1-or-later / documentation:GPL-3.0-or-later | libiconv-2.dll |
-| [libidn2](https://www.gnu.org/software/libidn/#libidn2) | 2.3.8-4 | GPL-2.0-or-later / LGPL-3.0-or-later | libidn2-0.dll |
-| [libjpeg-turbo](https://libjpeg-turbo.virtualgl.org/) | 3.2.0-1 | custom:BSD-like | libjpeg-8.dll |
-| [libjxl](https://jpeg.org/jpegxl/) | 0.12.0-2 | BSD-3-Clause | libjxl.dll, libjxl_cms.dll, libjxl_threads.dll |
+| [libdeflate](https://github.com/ebiggers/libdeflate) | 1.27-1 | MIT | libdeflate.dll |
+| [libffi](https://sourceware.org/libffi) | 3.8.3-1 | MIT | libffi-8.dll |
+| [libgcc](https://gcc.gnu.org) | 16.2.0-7 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libgcc_s_seh-1.dll |
+| [libgcrypt](https://gnupg.org) | 1.12.5-1 | LGPL-2.1-or-later AND GPL-2.0-or-later | libgcrypt-20.dll |
+| [libgomp](https://gcc.gnu.org) | 16.2.0-7 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libgomp-1.dll |
+| [libgpg-error](https://gnupg.org) | 1.62-1 | LGPL-2.1-or-later | libgpg-error-0.dll |
+| [libiconv](https://www.gnu.org/software/libiconv/) | 1.19.1-1 | LGPL-2.1-or-later / documentation:GPL-3.0-or-later | libiconv-2.dll |
+| [libidn2](https://www.gnu.org/software/libidn/#libidn2) | 2.3.8-5 | GPL-2.0-or-later / LGPL-3.0-or-later | libidn2-0.dll |
+| [libjpeg-turbo](https://libjpeg-turbo.virtualgl.org/) | 3.2.2-1 | custom:BSD-like | libjpeg-8.dll |
+| [libjxl](https://jpeg.org/jpegxl/) | 0.13.0-1 | BSD-3-Clause | libjxl.dll, libjxl_cms.dll, libjxl_threads.dll |
 | [liblc3](https://github.com/google/liblc3) | 1.1.3-1 | Apache-2.0 | liblc3-1.dll |
 | [libogg](https://xiph.org/) | 1.3.6-1 | BSD-3-Clause | libogg-0.dll |
-| [libpng](http://www.libpng.org/pub/png/libpng.html) | 1.6.59-1 | custom | libpng16-16.dll |
-| [librsvg](https://wiki.gnome.org/Projects/LibRsvg) | 2.63.2-1 | LGPL-2.1-or-later | librsvg-2-2.dll |
+| [libpng](http://www.libpng.org/pub/png/libpng.html) | 1.6.59-2 | custom | libpng16-16.dll |
+| [librsvg](https://wiki.gnome.org/Projects/LibRsvg) | 2.63.5-1 | LGPL-2.1-or-later | librsvg-2-2.dll |
 | [libsoxr](https://sourceforge.net/p/soxr/wiki/Home/) | 0.1.3-6 | LGPL-2.1-or-later | libsoxr.dll |
-| [libstdc++](https://gcc.gnu.org) | 16.2.0-6 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libstdc++-6.dll |
-| [libtasn1](https://www.gnu.org/software/libtasn1/) | 4.21.0-1 | GPL3, LGPL | libtasn1-6.dll |
+| [libstdc++](https://gcc.gnu.org) | 16.2.0-7 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | libstdc++-6.dll |
+| [libtasn1](https://www.gnu.org/software/libtasn1/) | 4.21.0-2 | GPL-3.0-or-later AND LGPL-2.1-or-later | libtasn1-6.dll |
 | [libthai](https://linux.thai.net/projects/libthai) | 0.1.30-1 | LGPL-2.1-or-later | libthai-0.dll |
-| [libtheora](https://www.theora.org) | 1.2.0-1 | BSD-3-Clause | libtheoradec-2.dll, libtheoraenc-2.dll |
+| [libtheora](https://www.theora.org) | 1.2.0-2 | BSD-3-Clause | libtheoradec-2.dll, libtheoraenc-2.dll |
 | [libtiff](https://libtiff.gitlab.io/libtiff/) | 4.7.2-2 | MIT | libtiff-6.dll |
-| [libunistring](https://www.gnu.org/software/libunistring) | 1.4.2-1 | LGPL-3.0-or-later OR GPL-3.0-or-later | libunistring-5.dll |
+| [libunistring](https://www.gnu.org/software/libunistring) | 1.5-1 | LGPL-3.0-or-later OR GPL-3.0-or-later | libunistring-5.dll |
 | [libusb](https://libusb.info/) | 1.0.30-1 | LGPL-2.1 | libusb-1.0.dll |
 | [libva](https://intel.github.io/libva/) | 2.24.1-1 | MIT | libva.dll, libva_win32.dll |
-| [libvncserver](https://libvnc.github.io/) | 0.9.15-3 + correções (compilado pelo build) | GPL-2.0-or-later | libvncclient.dll |
+| [libvncserver](https://libvnc.github.io/) | 0.9.15-5 + correções (compilado pelo build) | GPL-2.0-or-later | libvncclient.dll |
 | [libvorbis](https://xiph.org/) | 1.3.7-3 | custom | libvorbis-0.dll, libvorbisenc-2.dll |
 | [libvpl](https://intel.github.io/libvpl) | 2.17.0-1 | MIT | libvpl-2.dll |
 | [libvpx](https://www.webmproject.org/) | 1.17.0-1 | BSD-3-Clause | libvpx-1.dll |
 | [libwebp](https://developers.google.com/speed/webp/) | 1.6.0-1 | BSD-3-Clause | libsharpyuv-0.dll, libwebp-7.dll, libwebpmux-3.dll |
-| [libwinpthread](https://www.mingw-w64.org/) | 14.0.0.r495.g63ebe6cdb-1 | MIT AND BSD-3-Clause | libwinpthread-1.dll |
+| [libwinpthread](https://www.mingw-w64.org/) | 14.0.0.r777.g38da246f8-2 | MIT AND BSD-3-Clause | libwinpthread-1.dll |
 | [libx264](https://www.videolan.org/developers/x264.html) | 0.165.r3222.b35605a-3 | custom | libx264-165.dll |
-| [libxml2](https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home) | 2.15.4-2 | MIT | libxml2-16.dll |
+| [libxml2](https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home) | 2.15.4-3 | MIT | libxml2-16.dll |
 | [lzo2](https://www.oberhumer.com/opensource/lzo) | 2.10-3 | GPL-2.0-or-later | liblzo2-2.dll |
+| [mpg123](https://www.mpg123.com/) | 1.34.1-1 | LGPL-2.1-or-later | libmpg123-0.dll |
 | [nettle](https://www.lysator.liu.se/~nisse/nettle) | 4.0-1 | GPL-2.0-or-later / LGPL-3.0-or-later | libhogweed-7.dll, libnettle-9.dll |
 | [opencore-amr](https://opencore-amr.sourceforge.io/) | 0.1.6-1 | Apache | libopencore-amrnb-0.dll, libopencore-amrwb-0.dll |
 | [openjpeg2](https://www.openjpeg.org/) | 2.5.4-2 | BSD-2-Clause | libopenjp2-7.dll |
-| [openssl](https://openssl-library.org) | 3.6.5-1 | Apache-2.0 | legacy.dll, libcrypto-3-x64.dll, libssl-3-x64.dll |
+| [openssl](https://openssl-library.org) | 4.1.1-2 | Apache-2.0 | legacy.dll, libcrypto-4-x64.dll, libssl-4-x64.dll |
 | [opus](https://www.opus-codec.org/) | 1.6.1-2 | BSD-3-Clause | libopus-0.dll |
-| [p11-kit](https://p11-glue.freedesktop.org/p11-kit.html) | 0.26.5-1 | BSD-3-Clause | libp11-kit-0.dll |
-| [pango](https://www.pango.org/) | 1.58.2-1 | LGPL-2.1 | libpango-1.0-0.dll, libpangocairo-1.0-0.dll, libpangoft2-1.0-0.dll, libpangowin32-1.0-0.dll |
-| [pcre2](https://pcre.org/) | 10.49-1 | BSD-3-Clause | libpcre2-8-0.dll |
+| [p11-kit](https://p11-glue.freedesktop.org/p11-kit.html) | 0.26.6-1 | BSD-3-Clause | libp11-kit-0.dll |
+| [pango](https://www.pango.org/) | 1.59.0-1 | LGPL-2.1 | libpango-1.0-0.dll, libpangocairo-1.0-0.dll, libpangoft2-1.0-0.dll, libpangowin32-1.0-0.dll |
+| [pcre2](https://pcre.org/) | 10.50-2 | BSD-3-Clause | libpcre2-8-0.dll |
 | [pixman](https://gitlab.freedesktop.org/pixman/pixman) | 0.46.4-3 | MIT | libpixman-1-0.dll |
 | [rav1e](https://github.com/xiph/rav1e/) | 0.8.1-1 | BSD-2-Clause | librav1e.dll |
 | [speex](https://speex.org/) | 1.2.1-1 | BSD | libspeex-1.dll |
-| [svt-av1](https://gitlab.com/AOMediaCodec/SVT-AV1) | 4.2.0-1 | BSD-3-Clause-Clear | libsvtav1enc-4.dll |
-| [uriparser](https://uriparser.github.io/) | 1.0.2-1 | BSD-3-Clause | liburiparser-1.dll |
-| [x265](https://www.x265.org) | 4.3-1 | GPL | libx265-217.dll |
+| [svt-av1](https://github.com/AOMediaCodec/SVT-AV1) | 4.3.1-1 | BSD-3-Clause-Clear | libsvtav1enc-4.dll |
+| [uriparser](https://uriparser.github.io/) | 1.0.3-1 | BSD-3-Clause | liburiparser-1.dll |
+| [x265](https://www.x265.org) | 4.4-1 | GPL | libx265-224.dll |
 | [xvidcore](https://www.xvid.com/) | 1.3.7-5 | GPL | xvidcore.dll |
-| [xz](https://tukaani.org/xz) | 5.8.4-1 | 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later | liblzma-5.dll |
-| [zlib](https://www.zlib.net/) | 1.3.2-2 | Zlib | zlib1.dll |
-| [zstd](https://facebook.github.io/zstd/) | 1.5.7-2 | BSD-3-Clause OR GPL-2.0-or-later | libzstd.dll |
-| [zvbi](http://zapping.sourceforge.net/cgi-bin/view/ZVBI/WebHome) | 0.2.45-1 |  GPL-2.0-or-later AND BSD-2-Clause AND LGPL-2.1-or-later AND MIT | libzvbi-0.dll |
+| [xz](https://tukaani.org/xz) | 5.8.5-1 | 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later | liblzma-5.dll |
+| [zlib](https://www.zlib.net/) | 1.4-3 | Zlib | libz-1.dll, zlib1.dll |
+| [zstd](https://facebook.github.io/zstd/) | 1.6.0-1 | BSD-3-Clause OR GPL-2.0-or-later | libzstd.dll |
+| [zvbi](http://zapping.sourceforge.net/cgi-bin/view/ZVBI/WebHome) | 0.2.46-1 | GPL-2.0-or-later AND BSD-2-Clause AND LGPL-2.1-or-later AND MIT | libzvbi-0.dll |
 
 ## Textos das licenças
 
