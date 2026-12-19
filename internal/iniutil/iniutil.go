@@ -28,6 +28,40 @@ func GravarAtomico(caminho string, linhas []string) error {
 	return os.Rename(tmp, caminho)
 }
 
+// GravarJuntos grava vários arquivos como o GravarAtomico, mas em duas
+// fases: TODOS os temporários primeiro e só então as trocas. Uma falha de
+// escrita (disco cheio, permissão) no meio não deixa metade dos arquivos
+// novos e metade velhos — o que, na troca da senha mestra, seria segredo
+// selado com a chave nova num arquivo e com a velha no outro. O rename de
+// um temporário na mesma pasta é a parte que não falha na prática.
+func GravarJuntos(caminhos []string, linhas [][]string) error {
+	var tmps []string
+	limpar := func() {
+		for _, t := range tmps {
+			os.Remove(t)
+		}
+	}
+	for i, caminho := range caminhos {
+		tmp := caminho + ".tmp"
+		conteudo := strings.Join(linhas[i], "\n")
+		if !strings.HasSuffix(conteudo, "\n") {
+			conteudo += "\n"
+		}
+		if err := os.WriteFile(tmp, []byte(conteudo), 0o600); err != nil {
+			limpar()
+			return err
+		}
+		tmps = append(tmps, tmp)
+	}
+	for i, caminho := range caminhos {
+		if err := os.Rename(tmps[i], caminho); err != nil {
+			limpar()
+			return err
+		}
+	}
+	return nil
+}
+
 // LerLinhas lê caminho e devolve suas linhas, sem a quebra final. Erro
 // de arquivo inexistente é devolvido como veio de os.ReadFile — quem
 // chama decide se isso é normal (chaveiro.ini é opcional) ou fatal

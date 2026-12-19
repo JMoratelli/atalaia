@@ -54,7 +54,7 @@ comando      = shutdown -r +1 "Reinicio agendado pelo suporte"
 // ele ainda nao existir.
 func CarregarSnippets(caminho string) ([]model.Snippet, error) {
 	if _, err := os.Stat(caminho); os.IsNotExist(err) {
-		if err := os.WriteFile(caminho, []byte(snippetsExemplo), 0o644); err != nil {
+		if err := os.WriteFile(caminho, []byte(snippetsExemplo), 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -106,7 +106,19 @@ func SalvarSnippets(caminho string, snips []model.Snippet) error {
 		fmt.Fprintf(&b, "ignorar_exit = %s\n", simNao(s.IgnorarExit))
 		fmt.Fprintf(&b, "comando      = %s\n\n", IndentarMultilinha(s.Comando))
 	}
-	return os.WriteFile(caminho, []byte(b.String()), 0o644)
+	return gravarAtomico(caminho, b.String())
+}
+
+// gravarAtomico escreve num temporario ao lado e troca de uma vez: uma
+// gravacao interrompida no meio nao deixa a biblioteca pela metade. 0600
+// porque o arquivo pode guardar snippets cifrados pelo cofre do app
+// (comando = enc:v1:...).
+func gravarAtomico(caminho, conteudo string) error {
+	tmp := caminho + ".tmp"
+	if err := os.WriteFile(tmp, []byte(conteudo), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, caminho)
 }
 
 func simNao(v bool) string {

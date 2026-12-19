@@ -124,3 +124,30 @@ comando      = df -h /
 | `root` | `sim`, `nao` | sugere a elevação para root |
 | `ignorar_exit` | `sim`, `nao` | não tratar código de saída diferente de zero como falha |
 | `comando` | texto | o comando; as linhas seguintes, recuadas, fazem parte dele |
+
+### Snippet cifrado
+
+Para guardar um segredo, como a senha do `sudo` de uma máquina, marque
+**guardar cifrado** no editor. O conteúdo vai cifrado pelo cofre, com a mesma
+senha mestra das conexões, e no arquivo fica assim:
+
+```ini
+[senha_sudo_caixas]
+descricao    = Senha sudo dos caixas
+plataforma   = linux
+root         = nao
+ignorar_exit = nao
+comando = enc:v1:...
+```
+
+- No editor, o conteúdo aparece mascarado; **mostrar** revela para conferir.
+- Nas listas aparece só `•••••• cifrado`, e o filtro procura apenas na
+  descrição.
+- No painel do terminal SSH, o clique digita o conteúdo na sessão, sem Enter:
+  rode o `sudo`, espere o pedido de senha e clique. O texto não passa pela área
+  de transferência.
+- Com o cofre trancado, o app pede a senha mestra e continua de onde parou.
+- Ele não aparece na execução em massa: lá o snippet vira comando rodado em
+  várias máquinas e anotado no registro.
+- Desmarcar **guardar cifrado** e salvar grava o conteúdo em texto puro de
+  novo.

@@ -133,8 +133,8 @@ func newMassaTab(w *app.Window, cxs []conexoes.Conexao, caminhoSnippets string) 
 	}
 	t.btnLinha = make([]widget.Clickable, len(cxs))
 	if s, err := carregarSnippets(caminhoSnippets); err == nil {
-		t.snips = s
-		t.btnSnip = make([]widget.Clickable, len(s))
+		t.snips = semCifrados(s)
+		t.btnSnip = make([]widget.Clickable, len(t.snips))
 	} else {
 		t.registrar(fmt.Sprintf("snippets: %v", err))
 	}

@@ -221,6 +221,12 @@ func main() {
 		}
 		abertas := func() int { return len(bar.tabs) - 1 }
 		painel := newDashTab(th, arq, *ini, abrir, abertas)
+		// Quem não tem o inventário à mão (o painel de snippets do
+		// terminal, a biblioteca de snippets) pede a senha mestra por aqui.
+		pedirCofreApp = func(depois func()) {
+			pedirCofre(w, painel.arq, *ini, recarregarIni, depois)
+			w.Invalidate()
+		}
 		// Execução em massa: o Painel só junta a seleção; quem sabe rodar
 		// é a aba, com o motor portado do Mass SSH Executer.
 		// Botão direito no card: editar, duplicar e remover a conexão.

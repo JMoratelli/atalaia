@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -1375,7 +1376,9 @@ func (t *sshTab) ControlesSessao(gtx layout.Context, th *material.Theme) layout.
 		// justamente a saída que se quer consultar antes de escolher o
 		// comando. Aqui a lista fica ao lado e o terminal continua vivo.
 		t.painelSnips = !t.painelSnips
-		if t.painelSnips && t.snips == nil {
+		// relê a cada abertura: o que foi criado ou mudado na biblioteca
+		// desde a última vez aparece sem precisar reabrir a sessão.
+		if t.painelSnips {
 			t.recarregarSnips()
 		}
 		gtx.Execute(key.FocusCmd{Tag: nil})
@@ -1435,25 +1438,47 @@ func (t *sshTab) recarregarSnips() {
 	t.filtroSnip.SingleLine = true
 }
 
+// inserirSnippet digita o snippet na sessão. O cifrado é aberto pelo
+// cofre só aqui, na hora, e vai direto para a sessão — nunca para o
+// clipboard nem para a tela do app. Com o cofre trancado, pede a senha
+// mestra e digita assim que ela abrir.
+func (t *sshTab) inserirSnippet(s model.Snippet) {
+	if snippetCifrado(s) {
+		s = snippetAtual(caminhoSnippets(caminhoINI), s)
+	}
+	texto, err := textoDoSnippet(s)
+	if errors.Is(err, errCofreTrancado) && pedirCofreApp != nil {
+		pedirCofreApp(func() { t.inserirSnippet(s) })
+		return
+	}
+	if err != nil {
+		// a mensagem é do cofre e não carrega o conteúdo
+		t.setEstado("snippet cifrado: " + err.Error())
+		return
+	}
+	t.enviar([]byte(texto))
+}
+
 // layoutSnips é a coluna lateral: filtro em cima, lista embaixo. Clicar
 // DIGITA o comando na sessão, sem Enter — quem confirma é quem está
-// olhando a tela. Um comando de Windows num PDV Linux é erro caro, então a
-// plataforma de cada snippet fica visível na linha.
+// olhando a tela. Vale também para o cifrado (a senha do sudo): ele é
+// digitado no prompt e o Enter continua sendo de quem olha. Um comando de
+// Windows num PDV Linux é erro caro, então a plataforma de cada snippet
+// fica visível na linha.
 func (t *sshTab) layoutSnips(gtx layout.Context) layout.Dimensions {
 	th := t.th
 	termo := strings.ToLower(strings.TrimSpace(t.filtroSnip.Text()))
 
 	var visiveis []int
 	for i, s := range t.snips {
-		if termo == "" || strings.Contains(strings.ToLower(s.Descricao), termo) ||
-			strings.Contains(strings.ToLower(s.Comando), termo) {
+		if casaFiltro(s, termo) {
 			visiveis = append(visiveis, i)
 		}
 	}
 
 	for _, i := range visiveis {
 		if t.btnSnips[i].Clicked(gtx) {
-			t.enviar([]byte(t.snips[i].Comando))
+			t.inserirSnippet(t.snips[i])
 		}
 	}
 
@@ -1500,7 +1525,7 @@ func (t *sshTab) layoutSnips(gtx layout.Context) layout.Dimensions {
 															layout.Flexed(1, rotulo(th, fonteSans, spSecundario, s.Descricao, tema.Texto)),
 														)
 													}),
-													layout.Rigid(rotuloLinha(th, fonteMono, spCardMeta, primeiraLinha(s.Comando), tema.Fraco)),
+													layout.Rigid(rotuloLinha(th, fonteMono, spCardMeta, previaSnippet(s), tema.Fraco)),
 												)
 											})
 										},

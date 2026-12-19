@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"acessos-go/internal/chaveiro"
 	"acessos-go/internal/cofre"
@@ -141,7 +142,7 @@ func (d *dlgCofre) Corpo(gtx layout.Context, th *material.Theme) layout.Dimensio
 			}),
 			espaco(6),
 			layout.Rigid(rotulo(th, fonteSans, spNota,
-				"Todos os segredos serão recifrados e o arquivo regravado.", tema.Sec)),
+				"Todos os segredos serão recifrados: conexões, chaveiro e snippets cifrados.", tema.Sec)),
 		)
 	}
 	if d.aviso != "" {
@@ -326,16 +327,26 @@ func (d *dlgCofre) trocar() {
 		d.erro = err.Error()
 		return
 	}
-	err = conexoes.TrocarSenhaMestra(d.caminho, velho.Decifrar, novo.Cifrar, map[string]string{
-		"kdf":         params.KDF,
-		"salt":        params.Salt,
-		"verificador": params.Verificador,
-	})
+	// Os três arquivos ao lado do inventário guardam segredo selado pelo
+	// cofre; recifrar só o conexoes.ini deixava o chaveiro e os snippets
+	// cifrados com a chave velha (ver RecifrarArquivos).
+	pasta := filepath.Dir(d.caminho)
+	err = conexoes.RecifrarArquivos(
+		[]string{d.caminho, filepath.Join(pasta, "chaveiro.ini"), caminhoSnippets(d.caminho)},
+		velho.Decifrar, novo.Cifrar, map[string]string{
+			"kdf":         params.KDF,
+			"salt":        params.Salt,
+			"verificador": params.Verificador,
+		})
 	if err != nil {
 		d.erro = err.Error()
 		return
 	}
 	cofreAberto = novo
+	// o chaveiro em memória ainda tem as senhas (e talvez o [cofre]) velhos
+	if ch, err := chaveiro.Carregar(filepath.Join(pasta, "chaveiro.ini")); err == nil && ch != nil {
+		chaveiroAtual = ch
+	}
 	if d.recarrega != nil {
 		d.recarrega()
 	}

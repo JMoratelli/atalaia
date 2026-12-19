@@ -13,7 +13,9 @@ cifrado, e no arquivo a senha aparece como `enc:v1:...`.
 A senha mestra é pedida uma vez, na primeira conexão que precisar de uma
 senha cifrada (ou ao abrir a execução em massa com máquinas assim), e vale até
 o app fechar. Pelo mesmo cadeado dá para **Trocar senha**: todas as senhas são
-cifradas de novo com a senha nova e o arquivo é regravado.
+cifradas de novo com a senha nova (as das conexões, as do chaveiro e os
+snippets cifrados) e os arquivos são regravados. Se alguma não abrir, nada é
+gravado.
 
 Sem a senha mestra não há como recuperar as senhas cifradas. Guarde-a num
 gerenciador de senhas.
@@ -47,6 +49,16 @@ No arquivo, cada credencial é uma seção do `chaveiro.ini`:
 usuario = suporte
 senha   = enc:v1:...
 ```
+
+## Snippets cifrados
+
+Um snippet pode guardar um segredo, como a senha do `sudo` de uma máquina.
+No editor de snippets, marque **guardar cifrado**: o conteúdo é cifrado pelo
+mesmo cofre, aparece mascarado (com **mostrar** para conferir) e a lista mostra
+só `•••••• cifrado`. Clicar nele no painel do terminal SSH digita o conteúdo
+na sessão, sem Enter, como os outros snippets. Ele não aparece na execução em
+massa, que roda o snippet como comando e o anota no registro. Detalhes em
+[Execução em massa e snippets](execucao-em-massa.md#snippet-cifrado).
 
 ## Identidade do servidor
 

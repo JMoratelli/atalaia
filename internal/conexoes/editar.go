@@ -230,13 +230,51 @@ var ordemChaves = []string{
 // sendo migrada junto.
 func TrocarSenhaMestra(caminho string, decifrar func(string) (string, error),
 	cifrar func(string) (string, error), novoCofre map[string]string) error {
+	return RecifrarArquivos([]string{caminho}, decifrar, cifrar, novoCofre)
+}
 
-	guardarCopia(caminho, "trocou a senha mestra (recifrou tudo)")
+// RecifrarArquivos faz a troca da senha mestra em TODOS os arquivos que
+// guardam segredo selado pelo cofre: o conexoes.ini (o primeiro, que é
+// obrigatório e ganha cópia no histórico), o chaveiro.ini e o
+// snippets.ini (opcionais: ausente é pular). Recifrar só o conexoes.ini
+// deixava as senhas do chaveiro e os snippets cifrados com a chave velha,
+// ilegíveis para sempre depois da troca — e, com o cofre morando no
+// chaveiro (inventário criado já com ele), nem a seção [cofre] mudava.
+// A seção é regravada em qualquer um dos arquivos que a tiver.
+//
+// Tudo ou nada: decifra e recifra tudo em memória e só grava se tudo
+// abriu; a gravação é em duas fases (iniutil.GravarJuntos).
+func RecifrarArquivos(caminhos []string, decifrar func(string) (string, error),
+	cifrar func(string) (string, error), novoCofre map[string]string) error {
 
-	linhas, err := iniutil.LerLinhas(caminho)
-	if err != nil {
-		return err
+	var gravar []string
+	var conteudos [][]string
+	for i, caminho := range caminhos {
+		linhas, err := iniutil.LerLinhas(caminho)
+		if err != nil {
+			if i > 0 && os.IsNotExist(err) {
+				continue
+			}
+			return err
+		}
+		if err := recifrarLinhas(linhas, decifrar, cifrar, novoCofre); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(caminho), err)
+		}
+		gravar = append(gravar, caminho)
+		conteudos = append(conteudos, linhas)
 	}
+	if len(gravar) == 0 {
+		return nil
+	}
+	guardarCopia(caminhos[0], "trocou a senha mestra (recifrou tudo)")
+	return iniutil.GravarJuntos(gravar, conteudos)
+}
+
+// recifrarLinhas troca, no lugar, cada valor "enc:v1:" das linhas pelo
+// mesmo texto selado com a chave nova, e os campos da seção [cofre] pelos
+// novos.
+func recifrarLinhas(linhas []string, decifrar func(string) (string, error),
+	cifrar func(string) (string, error), novoCofre map[string]string) error {
 	emCofre := false
 	for i, l := range linhas {
 		if n, ok := iniutil.NomeSecao(l); ok {
@@ -266,7 +304,7 @@ func TrocarSenhaMestra(caminho string, decifrar func(string) (string, error),
 		}
 		linhas[i] = c + " = " + selado
 	}
-	return iniutil.GravarAtomico(caminho, linhas)
+	return nil
 }
 
 // Criar acrescenta uma seção nova no fim do arquivo. O nome é a chave da

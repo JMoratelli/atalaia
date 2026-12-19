@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -44,6 +45,13 @@ type dlgSnippets struct {
 	btnPlat    [3]widget.Clickable
 	plataforma int // 0 linux, 1 windows, 2 ambos
 	erro       string
+
+	// guardar cifrado (ver snippetsarq.go): o comando vai selado pelo
+	// cofre e aparece mascarado; "mostrar" é para conferir o que se digitou.
+	cifrar     widget.Clickable
+	usaCifra   bool
+	btnMostrar widget.Clickable
+	mostrar    bool
 }
 
 func abrirSnippets(w *app.Window, caminho string, inserir func(string)) {
@@ -72,11 +80,47 @@ func (d *dlgSnippets) recarregar() {
 }
 
 func (d *dlgSnippets) escolher(i int) {
+	s := d.snips[i]
+	texto, err := textoDoSnippet(s)
+	if errors.Is(err, errCofreTrancado) && pedirCofreApp != nil {
+		// o pedido da senha toma o lugar da biblioteca; ela volta com o
+		// snippet escolhido assim que o cofre abrir.
+		pedirCofreApp(func() {
+			abrirDialogo(d)
+			d.escolher(i)
+		})
+		return
+	}
 	d.sel = i
-	d.descricao.SetText(d.snips[i].Descricao)
-	d.comando.SetText(d.snips[i].Comando)
-	d.usaRoot = d.snips[i].Root
-	d.plataforma = indicePlataforma(d.snips[i].Plataforma)
+	d.erro = ""
+	if err != nil {
+		// Selado com outra chave (arquivo trazido de outra máquina, troca
+		// de senha que não passou por aqui): o comando fica vazio, e quem
+		// sabe o conteúdo digita de novo para regravar — ou remove.
+		texto = ""
+		d.erro = "não deu para abrir este snippet cifrado: " + err.Error()
+	}
+	d.descricao.SetText(s.Descricao)
+	d.comando.SetText(texto)
+	d.usaRoot = s.Root
+	d.usaCifra, d.mostrar = snippetCifrado(s), false
+	d.plataforma = indicePlataforma(s.Plataforma)
+}
+
+// idLivre desempata o id de um snippet novo: o id sai da descrição sem
+// maiúsculas nem acentos, e "Senha PDV" e "senha pdv" dariam a mesma seção
+// — com dois [id] iguais, quem procura pelo id (o terminal, ao digitar um
+// cifrado) pode pegar o outro.
+func idLivre(base string, todos []model.Snippet) string {
+	usado := map[string]bool{}
+	for _, s := range todos {
+		usado[s.ID] = true
+	}
+	id := base
+	for n := 2; usado[id]; n++ {
+		id = fmt.Sprintf("%s_%d", base, n)
+	}
+	return id
 }
 
 func indicePlataforma(p model.Plataforma) int {
@@ -102,9 +146,33 @@ func plataformaDoIndice(i int) model.Plataforma {
 func (d *dlgSnippets) salvar() {
 	desc := strings.TrimSpace(d.descricao.Text())
 	cmd := strings.TrimSpace(d.comando.Text())
-	if desc == "" || cmd == "" {
+	if d.usaCifra {
+		// segredo vai como foi digitado: espaço no começo ou no fim de uma
+		// senha faz parte dela. Só a quebra de linha do fim sai.
+		cmd = strings.TrimRight(d.comando.Text(), "\r\n")
+	}
+	if desc == "" || strings.TrimSpace(cmd) == "" {
 		d.erro = "descrição e comando são obrigatórios"
 		return
+	}
+	if d.usaCifra {
+		if cofreAberto == nil {
+			if pedirCofreApp == nil {
+				d.erro = "destranque o cofre para guardar cifrado"
+				return
+			}
+			pedirCofreApp(func() {
+				abrirDialogo(d)
+				d.salvar()
+			})
+			return
+		}
+		selado, err := cofreAberto.Cifrar(cmd)
+		if err != nil {
+			d.erro = err.Error()
+			return
+		}
+		cmd = selado
 	}
 	novo := model.Snippet{
 		Descricao: desc, Comando: cmd, Root: d.usaRoot,
@@ -116,7 +184,7 @@ func (d *dlgSnippets) salvar() {
 	} else {
 		// ID derivado da descrição, como faz o app original: o arquivo é
 		// editável à mão, e [id] legível vale mais que um número.
-		novo.ID = snippets.IDValido(desc)
+		novo.ID = idLivre(snippets.IDValido(desc), d.snips)
 		d.snips = append(d.snips, novo)
 	}
 	if err := snippets.SalvarSnippets(d.caminho, d.snips); err != nil {
@@ -125,6 +193,14 @@ func (d *dlgSnippets) salvar() {
 	}
 	d.erro = ""
 	d.recarregar()
+	// a lista volta reordenada pela descrição: a seleção segue o snippet
+	// salvo, senão "remover" apontaria para o que caiu no índice antigo.
+	d.sel = -1
+	for i := range d.snips {
+		if d.snips[i].ID == novo.ID {
+			d.sel = i
+		}
+	}
 }
 
 func (d *dlgSnippets) Corpo(gtx layout.Context, th *material.Theme) layout.Dimensions {
@@ -138,6 +214,19 @@ func (d *dlgSnippets) Corpo(gtx layout.Context, th *material.Theme) layout.Dimen
 		d.descricao.SetText("")
 		d.comando.SetText("")
 		d.usaRoot = false
+		d.usaCifra, d.mostrar = false, false
+		d.erro = ""
+	}
+	if d.cifrar.Clicked(gtx) {
+		d.usaCifra = !d.usaCifra
+		d.mostrar = false
+	}
+	if d.btnMostrar.Clicked(gtx) {
+		d.mostrar = !d.mostrar
+	}
+	d.comando.Mask = 0
+	if d.usaCifra && !d.mostrar {
+		d.comando.Mask = '•'
 	}
 	// Enter na descrição salva; no comando, que tem várias linhas, Enter
 	// continua sendo quebra de linha.
@@ -286,7 +375,7 @@ func (d *dlgSnippets) listaSnips(gtx layout.Context, th *material.Theme) layout.
 							}),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return layout.Inset{Left: 34, Top: 2}.Layout(gtx,
-									rotuloLinha(th, fonteMono, spCardMeta, primeiraLinha(s.Comando), tema.Sec))
+									rotuloLinha(th, fonteMono, spCardMeta, previaSnippet(s), tema.Sec))
 							}),
 						)
 					})
@@ -353,8 +442,42 @@ func (d *dlgSnippets) editor(gtx layout.Context, th *material.Theme) layout.Dime
 							}),
 						)
 					}),
+					espaco(8),
+					layout.Rigid(d.linhaCifra(th)),
 				)
 			})
 		},
 	)
+}
+
+// linhaCifra: "guardar cifrado" e, marcado, o "mostrar" do conteúdo. Linha
+// própria porque a de cima (root + plataforma) já ocupa a largura toda.
+func (d *dlgSnippets) linhaCifra(th *material.Theme) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return caixaMarcar(gtx, th, &d.cifrar, d.usaCifra, "guardar cifrado")
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if !d.usaCifra {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Left: 10}.Layout(gtx,
+					rotulo(th, fonteSans, spNota, "selado com a senha mestra; a lista não mostra", tema.Fraco))
+			}),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				return layout.Dimensions{Size: gtx.Constraints.Min}
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if !d.usaCifra {
+					return layout.Dimensions{}
+				}
+				rot := "mostrar"
+				if d.mostrar {
+					rot = "esconder"
+				}
+				return botaoSutil(gtx, th, &d.btnMostrar, rot)
+			}),
+		)
+	}
 }
