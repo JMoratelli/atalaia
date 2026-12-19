@@ -81,11 +81,18 @@ func lerAoVivo(proc *telaproc.Processo) <-chan msgAoVivo {
 // gravado em ~/.config/freerdp na máquina de quem rodou.
 func conectarAoVivo(t *testing.T) (*telaproc.Processo, <-chan msgAoVivo, telaproc.Quadro) {
 	t.Helper()
+	return conectarCom(t, ligacaoAoVivo(t))
+}
+
+// conectarCom é o conectarAoVivo para um alvo dado — o servidor RDP local
+// de rdplocal_test.go usa este.
+func conectarCom(t *testing.T, lig telaproc.Ligacao) (*telaproc.Processo, <-chan msgAoVivo, telaproc.Quadro) {
+	t.Helper()
 	proc, err := telaproc.Iniciar("rdp")
 	if err != nil {
 		t.Fatalf("Iniciar: %v", err)
 	}
-	if err := proc.Conectar(ligacaoAoVivo(t)); err != nil {
+	if err := proc.Conectar(lig); err != nil {
 		t.Fatalf("Conectar: %v", err)
 	}
 	msgs := lerAoVivo(proc)
