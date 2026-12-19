@@ -46,11 +46,18 @@ func ligacaoVNCAoVivo(t *testing.T) telaproc.Ligacao {
 
 func conectarVNCAoVivo(t *testing.T) (*telaproc.Processo, <-chan msgAoVivo, telaproc.Quadro) {
 	t.Helper()
+	return conectarVNCCom(t, ligacaoVNCAoVivo(t))
+}
+
+// conectarVNCCom é o conectarVNCAoVivo para um alvo dado — o servidor VNC
+// de teste de vnclocal_test.go usa este.
+func conectarVNCCom(t *testing.T, lig telaproc.Ligacao) (*telaproc.Processo, <-chan msgAoVivo, telaproc.Quadro) {
+	t.Helper()
 	proc, err := telaproc.Iniciar("vnc")
 	if err != nil {
 		t.Fatalf("Iniciar: %v", err)
 	}
-	if err := proc.Conectar(ligacaoVNCAoVivo(t)); err != nil {
+	if err := proc.Conectar(lig); err != nil {
 		t.Fatalf("Conectar: %v", err)
 	}
 	msgs := lerAoVivo(proc)
