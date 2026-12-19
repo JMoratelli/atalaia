@@ -458,15 +458,16 @@ func (d *dlgSnippets) linhaCifra(th *material.Theme) layout.Widget {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return caixaMarcar(gtx, th, &d.cifrar, d.usaCifra, "guardar cifrado")
 			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if !d.usaCifra {
-					return layout.Dimensions{}
-				}
-				return layout.Inset{Left: 10}.Layout(gtx,
-					rotulo(th, fonteSans, spNota, "selado com a senha mestra; a lista não mostra", tema.Fraco))
-			}),
+			// a dica é o que encolhe (uma linha, com reticências): o botão
+			// "mostrar" nunca pode ser espremido por ela.
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return layout.Dimensions{Size: gtx.Constraints.Min}
+				if !d.usaCifra {
+					return layout.Dimensions{Size: gtx.Constraints.Min}
+				}
+				dims := layout.Inset{Left: 10, Right: 8}.Layout(gtx,
+					rotuloLinha(th, fonteSans, spNota, "selado com a senha mestra", tema.Fraco))
+				dims.Size.X = gtx.Constraints.Max.X
+				return dims
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				if !d.usaCifra {
