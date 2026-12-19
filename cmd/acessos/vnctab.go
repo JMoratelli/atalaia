@@ -75,31 +75,21 @@ func computeVNCView(size image.Point, fw, fh int, modo int32) vncView {
 	}
 }
 
-// A ABA VNC NÃO SE DESTACA, e isso é DECISÃO, não pendência (2026-09-20).
+// A ABA VNC SE DESTACA desde 2026-12-19, como RDP, SSH e SFTP. Até ali
+// era decisão não destacar (o VNC daqui é PDV, onde se olha, corrige e
+// sai, e cada protocolo a mais na janela própria era superfície nova para
+// as pegadinhas de várias janelas do CLAUDE.md); mudou quando ele passou a
+// montar mosaico de sessões. Pelo botão vai para a tela cheia, como o RDP;
+// arrastada para fora da tira, para uma janela normal.
 //
-// vncTab não implementa abaDestacavel, então a barra de sessão dela não
-// ganha o botão de tela cheia que a RDP tem (ver janelasessao.go). Não
-// procure o que falta para "completar": nada falta.
-//
-// O porquê: o valor da tela cheia é sumir com a decoração para a tela
-// remota ocupar tudo, e isso paga numa sessão em que se TRABALHA DENTRO da
-// máquina — servidor, por RDP. O VNC aqui é PDV, onde se olha, corrige e
-// sai; a imersão não compra nada e cada protocolo a mais é superfície nova
-// para as pegadinhas de várias janelas que o CLAUDE.md lista, quatro das
-// quais derrubam o processo inteiro.
-//
-// SSH e SFTP ficam de fora pelo mesmo raciocínio, e com folga: terminal e
-// gerenciador de arquivos não ganham nada com decoração a menos.
-//
-// Se um dia mudar, o caminho é o mesmo de rdptab.go — w fixo vira
-// atomic.Pointer, o *material.Theme da janela viaja junto (o text.Shaper é
-// cache sem trava; dois laços de quadro no mesmo Theme derrubam o
-// processo) e expõe-se TrocarJanela(w, th).
-//
-// O CLAUDE.md nomeia rdptab.go/vnctab.go como par que sai de sincronia:
-// esta nota existe para a diferença ficar escrita como escolha, e não
-// descoberta como esquecimento.
+// O caminho é o de rdptab.go: a janela e o Theme de quem desenha a aba
+// agora (jan/tha, atômicos — o processo da sessão pede quadro de outra
+// goroutine enquanto o desenho troca de janela), e TrocarJanela.
 type vncTab struct {
+	// jan/tha: janela e tema de quem desenha a aba agora (ver o cabeçalho
+	// acima); w é a do nascimento, que vale até a primeira troca.
+	jan       atomic.Pointer[app.Window]
+	tha       atomic.Pointer[material.Theme]
 	w         *app.Window
 	title     string
 	host      string
@@ -161,6 +151,31 @@ const (
 
 var rotulosModo = []string{"Encaixar", "1:1"}
 
+// janela é onde esta aba está sendo desenhada agora (destacada, noutra).
+func (t *vncTab) janela() *app.Window {
+	if w := t.jan.Load(); w != nil {
+		return w
+	}
+	return t.w
+}
+
+// temaDaJanela é o Theme da janela atual: o do app enquanto a aba está
+// na principal.
+func (t *vncTab) temaDaJanela() *material.Theme {
+	if th := t.tha.Load(); th != nil {
+		return th
+	}
+	return temaApp
+}
+
+// TrocarJanela leva a aba para outra janela (destacar e devolver). A
+// sessão, no processo dela, não fica sabendo de nada.
+func (t *vncTab) TrocarJanela(w *app.Window, th *material.Theme) {
+	t.jan.Store(w)
+	t.tha.Store(th)
+	w.Invalidate()
+}
+
 func newVNCTab(w *app.Window, spec map[string]string) *vncTab {
 	host := spec["host"]
 	port := specInt(spec, "port", 5900)
@@ -172,7 +187,7 @@ func newVNCTab(w *app.Window, spec map[string]string) *vncTab {
 		stop:    make(chan struct{}),
 		religar: make(chan struct{}, 1),
 	}
-	t.splash = novoSplash(func() *app.Window { return w })
+	t.splash = novoSplash(t.janela)
 	t.auto.Store(true)
 	t.clipOn.Store(true)
 	t.nomeConexao = spec["rotulo"]
@@ -213,7 +228,7 @@ func (t *vncTab) manageSession(user, pass string) {
 		title:           t.title,
 		stop:            t.stop,
 		religar:         t.religar,
-		janela:          func() *app.Window { return t.w },
+		janela:          func() *app.Window { return t.janela() },
 		caiu:            &t.caiu,
 		auto:            &t.auto,
 		rodar:           func() fimSessao { return t.rodarSessao(user, pass) },
@@ -265,7 +280,7 @@ func (t *vncTab) lacoEventos(proc *telaproc.Processo, inicio time.Time) (falhou 
 			t.proc.Store(proc)
 			t.caiu.Store(false)
 			t.splash.avancar(2)
-			t.w.Invalidate()
+			t.janela().Invalidate()
 			_ = proc.Credito()
 			// Filho novo não sabe o que o sistema tem no clipboard — ver
 			// esquecer e oferecerClipboard, em clipboard.go. Irmão do
@@ -307,7 +322,7 @@ func (t *vncTab) lacoEventos(proc *telaproc.Processo, inicio time.Time) (falhou 
 			t.splash.concluir()
 			// Só se a aba estiver à vista: quadro para aba escondida
 			// redesenha a janela inteira sem mostrar nada de novo.
-			invalidarSeVisivel(t.w, t)
+			invalidarSeVisivel(t.janela(), t)
 			// O crédito do quadro SEGUINTE só sai agora: é o que impede o
 			// filho de encher a fila do socket mais rápido do que isto
 			// aqui consome. E sai devagar quando a aba não está à vista —
@@ -327,13 +342,13 @@ func (t *vncTab) lacoEventos(proc *telaproc.Processo, inicio time.Time) (falhou 
 			if !t.clip.checkAndSet(texto) {
 				continue
 			}
-			publicarClipboard(t.w, texto)
-			t.aviso.mostrar("clipboard recebido da sessão", t.w)
+			publicarClipboard(t.janela(), texto)
+			t.aviso.mostrar("clipboard recebido da sessão", t.janela())
 
 		case telaproc.EvtCursor:
 			if c, ok := telaproc.LerCursor(corpo); ok {
 				t.cursorAtual.Store(c)
-				t.w.Invalidate()
+				t.janela().Invalidate()
 			}
 		}
 	}
@@ -407,7 +422,7 @@ func (t *vncTab) Layout(gtx layout.Context) layout.Dimensions {
 		tr.Pop()
 	} else {
 		ic, corSelo, _ := t.Selo()
-		desenharSplash(gtx, temaApp, t.splash,
+		desenharSplash(gtx, t.temaDaJanela(), t.splash,
 			fmt.Sprintf("%s:%d", t.host, t.port), ic, corSelo,
 			&t.btnSplash, t.Reconectar)
 	}
@@ -552,7 +567,7 @@ func (t *vncTab) ControlesSessao(gtx layout.Context, th *material.Theme) layout.
 		}
 	}
 	if t.btnTeclas.Clicked(gtx) {
-		menuTeclas(t.w, ultimaPosPonteiro(), t.ronly.Load(), func(ks uint32, pressionada bool) {
+		menuTeclas(t.janela(), ultimaPosPonteiro(), t.ronly.Load(), func(ks uint32, pressionada bool) {
 			if p := t.proc.Load(); p != nil {
 				_ = p.Tecla(ks, pressionada)
 			}

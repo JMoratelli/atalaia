@@ -71,6 +71,10 @@ type tabBar struct {
 	fora         bool
 	aoSoltarFora func(Tab)
 	alturaTira   int
+
+	// aoClicarVazio: clique no vazio da tira, onde não há aba (main.go
+	// solta o teclado da sessão — ver estadoJanela.tecladoSolto).
+	aoClicarVazio func()
 }
 
 // Rolagem da tira: UM passo por gesto.
@@ -502,6 +506,9 @@ func (b *tabBar) rolagem(gtx layout.Context) {
 		}
 		switch pe.Kind {
 		case pointer.Press:
+			if b.abaEm(pe.Position.X) < 0 && pe.Buttons.Contain(pointer.ButtonPrimary) && b.aoClicarVazio != nil {
+				b.aoClicarVazio()
+			}
 			if i := b.abaEm(pe.Position.X); i >= 0 && pe.Buttons.Contain(pointer.ButtonPrimary) && !b.tabs[i].Pinned() {
 				b.segurando, b.reordenando, b.fora = true, false, false
 				b.arrasto, b.pressX, b.pressY = i, pe.Position.X, pe.Position.Y

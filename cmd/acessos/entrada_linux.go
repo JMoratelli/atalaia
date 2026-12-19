@@ -86,7 +86,7 @@ func tratarEventoPlataforma(est *estadoJanela, w *app.Window, e event.Event, act
 				// arquivos) as teclas têm que seguir o caminho
 				// normal do Gio, senão a busca não digita.
 				t := activeTab()
-				remoto := t != nil && querTeclado(t)
+				remoto := t != nil && querTeclado(t) && !est.tecladoSolto.Load()
 				// Ctrl+W/Ctrl+G só são atalho do APP fora de uma
 				// sessão remota: dentro de uma, são do programa que
 				// está rodando lá — Ctrl+W é "apagar palavra" no
@@ -178,7 +178,7 @@ func tratarEventoPlataforma(est *estadoJanela, w *app.Window, e event.Event, act
 func tratarTecladoFrame(est *estadoJanela, gtx layout.Context, activeTab func() Tab) {
 	var alvo Tab
 	travas, comFoco := est.grab.Load().Travas()
-	if comFoco && !temDialogo() && !focoEmCampo.Load() {
+	if comFoco && !temDialogo() && !focoEmCampo.Load() && !est.tecladoSolto.Load() {
 		if t := activeTab(); t != nil && querTeclado(t) {
 			alvo = t
 		}

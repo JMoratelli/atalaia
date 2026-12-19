@@ -692,6 +692,9 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 	// cheia (cheia) ou em janela normal, que é a de pôr lado a lado. Roda
 	// de dentro do quadro, na goroutine do laço — é quem pode mexer na
 	// tira.
+	// abaDoTeclado: a aba ativa do quadro anterior, para trocar de aba
+	// devolver o teclado à sessão
+	var abaDoTeclado Tab
 	destacar := func(t abaDestacavel, cheia bool) {
 		i := bar.indiceDe(t)
 		if i < 0 {
@@ -706,6 +709,13 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 	}
 	// Arrastar uma aba para fora da tira destaca em janela normal, de
 	// qualquer tipo: é o gesto de montar mosaico.
+	// Clicar no vazio da tira de abas solta o teclado da sessão: os
+	// atalhos do desktop (o Print, por exemplo) voltam ao sistema até um
+	// clique dentro da tela da sessão (ver estadoJanela.tecladoSolto).
+	bar.aoClicarVazio = func() {
+		est.tecladoSolto.Store(true)
+		w.Invalidate()
+	}
 	bar.aoSoltarFora = func(t Tab) {
 		if d, ok := t.(abaDestacavel); ok {
 			destacar(d, false)
@@ -763,6 +773,11 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 			janelaFocada = e.Config.Focused
 
 		case app.FrameEvent:
+			// trocar de aba devolve o teclado à sessão (ver tecladoSolto)
+			if a := activeTab(); a != abaDoTeclado {
+				abaDoTeclado = a
+				est.tecladoSolto.Store(false)
+			}
 			est.atualizarInibicao(activeTab())
 			paletaMaterial(th)
 			gtx := app.NewContext(&ops, e)
@@ -912,8 +927,12 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 									// que continuasse pedindo quadro para
 									// esta janela abriria uma janela que
 									// nunca repinta.
+									var extras []layout.Widget
+									if est.tecladoSolto.Load() && querTeclado(activeTab()) {
+										extras = append(extras, chipTecladoSolto(th))
+									}
 									if _, pode := activeTab().(abaDestacavel); !pode {
-										return layoutBarraSessao(gtx, th, a)
+										return layoutBarraSessao(gtx, th, a, extras...)
 									}
 									// Tela remota (RDP, VNC) sai em tela
 									// cheia; terminal e SFTP, em janela
@@ -922,10 +941,10 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 									if ehTelaRemota(activeTab()) {
 										ic = icons.NavigationFullscreen
 									}
-									return layoutBarraSessao(gtx, th, a,
-										func(gtx layout.Context) layout.Dimensions {
-											return ferramenta(gtx, &btnTelaCheia, ic, tema.TopoSec)
-										})
+									extras = append(extras, func(gtx layout.Context) layout.Dimensions {
+										return ferramenta(gtx, &btnTelaCheia, ic, tema.TopoSec)
+									})
+									return layoutBarraSessao(gtx, th, a, extras...)
 								}),
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 									// De onde a área de conteúdo começa na
@@ -940,10 +959,10 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 										// ponteiro vem relativo ao cartão, então
 										// a sessão não precisa saber do recuo.
 										return cartaoTerminal(gtx, func(gtx layout.Context) layout.Dimensions {
-											return rotearPonteiroEDesenhar(gtx, t, contentTag, gtx.Constraints.Max)
+											return rotearPonteiroEDesenhar(gtx, est, t, contentTag, gtx.Constraints.Max)
 										})
 									}
-									return rotearPonteiroEDesenhar(gtx, t, contentTag, gtx.Constraints.Max)
+									return rotearPonteiroEDesenhar(gtx, est, t, contentTag, gtx.Constraints.Max)
 								}),
 							)
 						}),

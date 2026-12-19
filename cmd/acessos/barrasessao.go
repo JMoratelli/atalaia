@@ -217,3 +217,14 @@ func segmentado(gtx layout.Context, th *material.Theme, btns []*widget.Clickable
 			txt(th, f, unit.Sp(12), rotulos[i], cor).Layout)
 	})
 }
+
+// chipTecladoSolto avisa, na barrinha da sessão, que o teclado está com o
+// sistema (ver estadoJanela.tecladoSolto): sem o aviso, digitar e nada
+// chegar na máquina remota parece sessão travada.
+func chipTecladoSolto(th *material.Theme) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return chipEstado(gtx, th, "teclado com o sistema · clique na tela", "atencao")
+		})
+	}
+}

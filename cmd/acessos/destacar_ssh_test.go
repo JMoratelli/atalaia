@@ -70,6 +70,16 @@ func TestSSHESFTPTrocamDeJanela(t *testing.T) {
 	if f.janela() != w1 || f.temaDaJanela() != th1 {
 		t.Fatal("sftp: a troca não pegou")
 	}
+	v := &vncTab{w: w0}
+	var _ abaDestacavel = v
+	if v.janela() != w0 {
+		t.Fatal("vnc: antes da troca vale a do nascimento")
+	}
+	v.jan.Store(w1) // TrocarJanela pede quadro à janela, que aqui não existe
+	v.tha.Store(th1)
+	if v.janela() != w1 || v.temaDaJanela() != th1 || !ehTelaRemota(v) {
+		t.Fatal("vnc: a troca não pegou, ou deixou de ser tela remota")
+	}
 	if ehTelaRemota(s) || ehTelaRemota(f) {
 		t.Fatal("terminal e SFTP destacam em janela normal, não em tela cheia")
 	}

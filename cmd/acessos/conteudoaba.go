@@ -21,7 +21,7 @@ import (
 // rotearPonteiroEDesenhar entrega os eventos de ponteiro da área a t e
 // depois desenha t. size é o tamanho da área, que as abas que escalam
 // (VNC/RDP) usam para converter a coordenada.
-func rotearPonteiroEDesenhar(gtx layout.Context, t Tab, tag event.Tag,
+func rotearPonteiroEDesenhar(gtx layout.Context, est *estadoJanela, t Tab, tag event.Tag,
 	size image.Point) layout.Dimensions {
 
 	area := clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops)
@@ -53,6 +53,9 @@ func rotearPonteiroEDesenhar(gtx layout.Context, t Tab, tag event.Tag,
 			// para o campo, mesmo com o clique já dentro da máquina remota.
 			if pe.Kind == pointer.Press && querTeclado(t) {
 				devolverTecladoASessao(gtx)
+				if est != nil {
+					est.tecladoSolto.Store(false) // ver estadoJanela.tecladoSolto
+				}
 			}
 			t.HandlePointer(pe, size)
 		}

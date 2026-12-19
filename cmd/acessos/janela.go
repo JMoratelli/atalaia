@@ -47,6 +47,14 @@ type estadoJanela struct {
 	// mexe nele, daí não precisar ser atômico.
 	inibicaoLigada bool
 
+	// tecladoSolto: a pessoa clicou no vazio da barra do topo (ou da
+	// barrinha, na janela destacada) para tirar o teclado da sessão —
+	// para usar o Print do sistema, um atalho do desktop, ou só parar de
+	// digitar lá. Com ele, a sessão não recebe tecla e os atalhos do
+	// compositor voltam; clicar dentro da tela da sessão, ou trocar de
+	// aba, devolve. Atômico: quem lê é também o callback do grab.
+	tecladoSolto atomic.Bool
+
 	// teclado é o roteador de teclas do Windows desta janela: o que está
 	// apertado do lado remoto, para soltar quando a janela perde o foco
 	// (ver entrada_outros.go). Vazio no Linux, onde o grab cuida disso.
@@ -71,6 +79,9 @@ func (e *estadoJanela) atualizarInibicao(t Tab) {
 	quer := false
 	if _, ok := t.(telaRemota); ok {
 		quer = true
+	}
+	if e.tecladoSolto.Load() {
+		quer = false
 	}
 	if temDialogo() || focoEmCampo.Load() {
 		// Diálogo aberto ou campo de texto em foco devolve os atalhos ao

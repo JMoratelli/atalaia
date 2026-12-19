@@ -67,7 +67,7 @@ func tratarTecladoFrame(est *estadoJanela, gtx layout.Context, activeTab func() 
 	event.Op(gtx.Ops, tagTecladoOutros)
 
 	t := activeTab()
-	remoto := t != nil && querTeclado(t)
+	remoto := t != nil && querTeclado(t) && !est.tecladoSolto.Load()
 	// focoEmCampo é o do quadro ANTERIOR: main.go só o zera depois desta
 	// chamada. Zerado antes, como era, ele dizia sempre "não", e com uma
 	// sessão aberta o campo de busca da lateral perdia o foco a cada

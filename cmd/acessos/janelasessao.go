@@ -41,6 +41,8 @@ import (
 	"gio.tools/icons"
 
 	"gioui.org/app"
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
 	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -101,6 +103,9 @@ type janelaSessao struct {
 	// principal é outro, e compartilhar faria o Gio entregar o evento de
 	// uma para a outra.
 	tagConteudo *int
+	// tagBarra: clique no vazio da barrinha solta o teclado da sessão,
+	// como o vazio da tira de abas na janela principal
+	tagBarra *int
 
 	// acaoPendente é a ação de JANELA pedida durante o quadro, executada
 	// no topo da volta seguinte do laço — fora de qualquer quadro.
@@ -142,6 +147,7 @@ func abrirJanelaSessao(t abaDestacavel, cheia bool,
 	j := &janelaSessao{
 		t: t, telaCheia: cheia,
 		tagConteudo: new(int),
+		tagBarra:    new(int),
 		aoDevolver:  aoDevolver,
 	}
 
@@ -457,7 +463,29 @@ func (j *janelaSessao) desenhar(gtx layout.Context) layout.Dimensions {
 			arrasto := clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, h)}.Push(gtx.Ops)
 			system.ActionInputOp(system.ActionMove).Add(gtx.Ops)
 			arrasto.Pop()
-			extras := []layout.Widget{
+			// Clique no vazio da barrinha solta o teclado da sessão (ver
+			// estadoJanela.tecladoSolto). Os botões, desenhados depois,
+			// ficam por cima e pegam o clique deles; o PassOp deixa o
+			// arrastar da janela continuar funcionando por baixo.
+			for {
+				ev, ok := gtx.Source.Event(pointer.Filter{Target: j.tagBarra, Kinds: pointer.Press})
+				if !ok {
+					break
+				}
+				if pe, ok := ev.(pointer.Event); ok && pe.Buttons.Contain(pointer.ButtonPrimary) {
+					j.est.tecladoSolto.Store(true)
+				}
+			}
+			passa := pointer.PassOp{}.Push(gtx.Ops)
+			alvo := clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, h)}.Push(gtx.Ops)
+			event.Op(gtx.Ops, j.tagBarra)
+			alvo.Pop()
+			passa.Pop()
+			var extras []layout.Widget
+			if j.est.tecladoSolto.Load() && querTeclado(j.t) {
+				extras = append(extras, chipTecladoSolto(j.th))
+			}
+			extras = append(extras,
 				func(gtx layout.Context) layout.Dimensions {
 					return ferramenta(gtx, &j.btnReatar, icons.ActionExitToApp, tema.TopoSec)
 				},
@@ -468,7 +496,7 @@ func (j *janelaSessao) desenhar(gtx layout.Context) layout.Dimensions {
 					}
 					return ferramenta(gtx, &j.btnTelaCheia, ic, tema.TopoSec)
 				},
-			}
+			)
 			// Botões de JANELA, num grupo só e colados entre si — é o
 			// canto direito que todo mundo procura para minimizar ou
 			// fechar, e espalhá-los entre os controles da sessão faria
@@ -517,7 +545,7 @@ func (j *janelaSessao) desenhar(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			size := gtx.Constraints.Max
-			d := rotearPonteiroEDesenhar(gtx, j.t, j.tagConteudo, size)
+			d := rotearPonteiroEDesenhar(gtx, j.est, j.t, j.tagConteudo, size)
 
 			// Rastreio do ponteiro e MENU, na mesma ordem da janela
 			// principal. Sem eles, o botão de teclas especiais da
