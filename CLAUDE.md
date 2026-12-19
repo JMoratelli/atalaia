@@ -272,8 +272,18 @@
   diálogo, menu, dica, splash; tokens `Flutuante`/`FlutuanteBorda`, um
   degrau mais claro que a página no escuro) mantêm o nome, mas são
   sólidas; a única translucidez é a caixa do atalho global, onde quem
-  desfoca é o compositor. Diálogo tem X no canto e entra com fade e zoom
-  de 96% em 180 ms (sem movimento no sistema, entra de uma vez). Sombra fica fora do
+  desfoca é o compositor. Diálogo tem X no canto, cantos de 16 e título
+  de 19sp, e entra com fade e zoom de 96% em 180 ms; o menu de contexto
+  entra descendo 4dp com escala de 98% em 140 ms; trocar de aba é um fade
+  de 150 ms — tudo só com movimento no sistema (`movimentoLigado`). Botão
+  neutro: o hover escurece a BORDA, não o fundo; 36dp, cantos de 10.
+  Segmentado (`segmentado`/`trilhoEstilo` invertido): a opção escolhida é
+  a pílula na cor do texto, com o rótulo na cor da página — numa folha ou
+  diálogo branco, escolhida e hover na mesma pílula clara eram iguais.
+  O fundo da folha (`renderFosco`) sai em 1/3 da janela com pontilhado
+  ordenado na conversão para 8 bits: em 1/8 o degradê do brilho virava
+  faixas de ~100 pixels (as "quebras"). A malha de hexágonos some pela
+  tinta, com o hexágono inteiro (o "dissolver" de lados foi embora). Sombra fica fora do
   `Clickable` (ele recorta a pintura no tamanho da área de clique — a
   sombra dos cards nunca tinha aparecido por isso) e é `sombraVazada` em
   superfície translúcida. Azul como FUNDO de conteúdo branco (botão
