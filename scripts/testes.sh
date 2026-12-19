@@ -14,6 +14,22 @@ if [ -n "$sem_formato" ]; then
 	echo "$sem_formato"
 	exit 1
 fi
-go test -count=1 ./...
+# -v para saber o que foi PULADO: os testes com servidor local (sshd, o
+# servidor RDP de exemplo, nano) se pulam quando falta a ferramenta, e um
+# CI que pulasse todos passaria verde sem testar nada. Os AoVivo (host de
+# verdade, por variável de ambiente) ficam fora da lista: esses se pulam
+# sempre aqui.
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+if ! go test -count=1 -v ./... >"$log" 2>&1; then
+	grep -v -E '^(=== |    --- PASS|--- PASS)' "$log"
+	exit 1
+fi
+grep -E '^(ok|FAIL)' "$log"
+pulados=$(grep -E -- '--- SKIP' "$log" | grep -v AoVivo || true)
+if [ -n "$pulados" ]; then
+	echo "pulados:"
+	echo "$pulados"
+fi
 cd third_party/vt10x
 go test -count=1 ./...
