@@ -246,3 +246,29 @@ func TestArrastarAbaParaForaPeloRoteador(t *testing.T) {
 		t.Fatalf("a ordem mudou: %s", ordemAbas(b))
 	}
 }
+
+// Perto da borda do "fora" um tremor da mão não pode ficar acendendo e
+// apagando o fantasma: entra longe (limiarFora) e só sai bem perto da
+// tira (metade dele).
+func TestArrastarAbaForaTemFolga(t *testing.T) {
+	b := barraDeTeste("a", "b")
+	b.alturaTira = 40
+	b.aoSoltarFora = func(Tab) {}
+	b.segurando, b.arrasto, b.pressX, b.pressY = true, 1, 150, 20
+	b.arrastar(150, 94, 8, 56) // 54 abaixo: ainda não
+	if b.fora {
+		t.Fatal("fora cedo demais")
+	}
+	b.arrastar(150, 97, 8, 56) // 57 abaixo: fora
+	if !b.fora {
+		t.Fatal("não entrou em fora")
+	}
+	b.arrastar(150, 80, 8, 56) // 40 abaixo: ainda fora (sai só abaixo de 28)
+	if !b.fora {
+		t.Fatal("saiu do fora num tremor")
+	}
+	b.arrastar(150, 60, 8, 56) // 20 abaixo: voltou
+	if b.fora {
+		t.Fatal("voltar para perto da tira não desistiu")
+	}
+}

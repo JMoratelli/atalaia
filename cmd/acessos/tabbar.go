@@ -4,6 +4,7 @@ import (
 	"image"
 	"time"
 
+	"gio.tools/icons"
 	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -245,7 +246,19 @@ func (b *tabBar) arrastar(x, y, limiar, foraLimiar float32) {
 		b.reordenando = true
 		b.idx = b.arrasto // como no navegador: a aba levada é a que fica à vista
 	}
-	b.fora = b.aoSoltarFora != nil && (y > float32(b.alturaTira)+foraLimiar || y < -foraLimiar)
+	// Entra em "fora" longe da tira e só sai bem perto dela de novo: na
+	// borda, um tremor da mão não fica acendendo e apagando o fantasma.
+	// Voltar para a tira sem soltar desiste do destacar — a aba volta ao
+	// lugar dela e o arrasto segue reordenando.
+	if b.aoSoltarFora != nil {
+		alt := float32(b.alturaTira)
+		switch {
+		case !b.fora && (y > alt+foraLimiar || y < -foraLimiar):
+			b.fora = true
+		case b.fora && y < alt+foraLimiar/2 && y > -foraLimiar/2:
+			b.fora = false
+		}
+	}
 	if b.fora {
 		return
 	}
@@ -335,7 +348,7 @@ func (b *tabBar) layout(gtx layout.Context, th *material.Theme, colada bool) lay
 				fechar = &b.closeBtn[i]
 			}
 			if b.fora && i == b.arrasto {
-				defer paint.PushOpacity(gtx.Ops, 0.45).Pop()
+				defer paint.PushOpacity(gtx.Ops, 0.3).Pop()
 			}
 			d := layoutAba(gtx, th, b.tabs[i], i == b.idx, colada && i == 0, &b.selectBtn[i], fechar, maxAba)
 			d.Size.X += gtx.Dp(abaEspaco)
@@ -537,4 +550,77 @@ func (b *tabBar) abaEm(x float32) int {
 		acc += w
 	}
 	return -1
+}
+
+// layoutFantasma é o aviso de que soltar a aba ali a destaca: uma janela
+// fantasma que segue o ponteiro enquanto ele está longe da tira (fora),
+// com o selo e o nome da aba e o que vai acontecer. Some ao voltar para a
+// tira, e o arrasto volta a ser reordenar — é o que separa os dois gestos
+// à vista, antes de soltar. Desenhada por cima de tudo, no fim do quadro
+// da janela principal; pos é o ponteiro na janela (rastrearPonteiroGlobal).
+func (b *tabBar) layoutFantasma(gtx layout.Context, th *material.Theme, pos image.Point) {
+	if !b.fora || !b.reordenando || b.arrasto <= 0 || b.arrasto >= len(b.tabs) {
+		return
+	}
+	t := b.tabs[b.arrasto]
+	tela := gtx.Constraints.Max
+	// a mão segurando, na janela inteira, enquanto o fantasma está à vista
+	area := clip.Rect{Max: tela}.Push(gtx.Ops)
+	pointer.CursorGrabbing.Add(gtx.Ops)
+	area.Pop()
+
+	w, h := gtx.Dp(280), gtx.Dp(156)
+	x, y := pos.X+gtx.Dp(18), pos.Y+gtx.Dp(18)
+	if x+w > tela.X {
+		x = pos.X - w - gtx.Dp(18)
+	}
+	if y+h > tela.Y {
+		y = pos.Y - h - gtx.Dp(18)
+	}
+	x, y = max(x, 0), max(y, 0)
+	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
+	tam := image.Pt(w, h)
+	const raio = 12
+	sombra(gtx, tam, raio)
+	superficie(gtx, tam, tema.Cartao, comAlfa(tema.AzulCheio, 0.7), raio)
+
+	gtx.Constraints = layout.Exact(tam)
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		// a "barra de título" da janela que vai nascer
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			alt := gtx.Dp(34)
+			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = alt, alt
+			r := gtx.Dp(raio)
+			barra := clip.RRect{Rect: image.Rectangle{Max: image.Pt(w, alt)}, NW: r, NE: r}
+			paint.FillShape(gtx.Ops, tinta(tema.AzulCheio, 0.10), barra.Op(gtx.Ops))
+			return layout.Inset{Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return centroV(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							ic, cor, _ := t.Selo()
+							if ic == nil {
+								return layout.Dimensions{}
+							}
+							return icone(gtx, ic, cor, 16)
+						}),
+						layout.Rigid(layout.Spacer{Width: 8}.Layout),
+						layout.Flexed(1, rotuloLinha(th, fonteSansMedia, unit.Sp(13), t.Title(), tema.Texto)),
+					)
+				})
+			})
+		}),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return icone(gtx, icons.ActionOpenInNew, tema.Azul, 26)
+					}),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(rotulo(th, fonteSansMedia, unit.Sp(13), "Solte para abrir em janela", tema.Texto)),
+					layout.Rigid(layout.Spacer{Height: 2}.Layout),
+					layout.Rigid(rotulo(th, fonteSans, unit.Sp(11.5), "volte à barra de abas para desistir", tema.Sec)),
+				)
+			})
+		}),
+	)
 }
