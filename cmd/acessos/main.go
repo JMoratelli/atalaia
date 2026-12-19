@@ -692,6 +692,8 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 	// cheia (cheia) ou em janela normal, que é a de pôr lado a lado. Roda
 	// de dentro do quadro, na goroutine do laço — é quem pode mexer na
 	// tira.
+	// btnTeclado: o ícone de teclado da barrinha (ver indicadorTeclado)
+	var btnTeclado widget.Clickable
 	// abaDoTeclado: a aba ativa do quadro anterior, para trocar de aba
 	// devolver o teclado à sessão
 	var abaDoTeclado Tab
@@ -928,8 +930,8 @@ func runApp(w *app.Window, th *material.Theme, bar *tabBar, recarregar func(),
 									// esta janela abriria uma janela que
 									// nunca repinta.
 									var extras []layout.Widget
-									if est.tecladoSolto.Load() && querTeclado(activeTab()) {
-										extras = append(extras, chipTecladoSolto(th))
+									if querTeclado(activeTab()) {
+										extras = append(extras, indicadorTeclado(est, &btnTeclado, true))
 									}
 									if _, pode := activeTab().(abaDestacavel); !pode {
 										return layoutBarraSessao(gtx, th, a, extras...)

@@ -4,9 +4,12 @@ import (
 	"image"
 	"image/color"
 
+	"gio.tools/icons"
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
@@ -218,13 +221,59 @@ func segmentado(gtx layout.Context, th *material.Theme, btns []*widget.Clickable
 	})
 }
 
-// chipTecladoSolto avisa, na barrinha da sessão, que o teclado está com o
-// sistema (ver estadoJanela.tecladoSolto): sem o aviso, digitar e nada
-// chegar na máquina remota parece sessão travada.
-func chipTecladoSolto(th *material.Theme) layout.Widget {
+// indicadorTeclado é o ícone de teclado na barrinha das sessões que usam
+// o teclado (ver estadoJanela.tecladoSolto): normal quando a sessão está
+// com ele, âmbar e riscado quando ele está com o sistema — sem o aviso,
+// digitar e nada chegar na máquina remota parece sessão travada. Clicar
+// nele alterna; a explicação fica na dica de hover (comDica: só a janela
+// principal desenha dicas, ver dica.go).
+func indicadorTeclado(est *estadoJanela, btn *widget.Clickable, comDica bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
+		if btn.Clicked(gtx) {
+			est.tecladoSolto.Store(!est.tecladoSolto.Load())
+		}
+		solto := est.tecladoSolto.Load()
+		if comDica && btn.Hovered() {
+			if solto {
+				pedirDica("teclado-sessao", "Teclado com o sistema: os atalhos do desktop e o Print funcionam. Clique na tela da sessão, ou aqui, para devolvê-lo.")
+			} else {
+				pedirDica("teclado-sessao", "Teclado na sessão. Clique aqui, ou no vazio da barra de abas, para devolvê-lo ao sistema (Print, atalhos do desktop).")
+			}
+		}
 		return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return chipEstado(gtx, th, "teclado com o sistema · clique na tela", "atencao")
+			return btn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				tam := image.Pt(gtx.Dp(30), gtx.Dp(24))
+				gtx.Constraints = layout.Exact(tam)
+				pointer.CursorPointer.Add(gtx.Ops)
+				cor := tema.TopoSec
+				switch {
+				case solto:
+					cor = tema.AtencaoFg
+					superficie(gtx, tam, tema.AtencaoBg, comAlfa(tema.AtencaoFg, 0.35), 7)
+				case btn.Hovered():
+					superficie(gtx, tam, tinta(tema.Texto, 0.07), transparente, 7)
+				}
+				lado := gtx.Dp(17)
+				ox, oy := (tam.X-lado)/2, (tam.Y-lado)/2
+				defer op.Offset(image.Pt(ox, oy)).Push(gtx.Ops).Pop()
+				icone(gtx, icons.HardwareKeyboard, cor, 17)
+				if solto {
+					// o risco, com uma folga na cor do fundo em volta para
+					// não se confundir com as teclas
+					var p clip.Path
+					p.Begin(gtx.Ops)
+					p.MoveTo(f32.Pt(float32(gtx.Dp(1)), float32(gtx.Dp(2))))
+					p.LineTo(f32.Pt(float32(lado-gtx.Dp(1)), float32(lado-gtx.Dp(2))))
+					risco := p.End()
+					paint.FillShape(gtx.Ops, tema.AtencaoBg, clip.Stroke{Path: risco, Width: float32(gtx.Dp(4))}.Op())
+					var q clip.Path
+					q.Begin(gtx.Ops)
+					q.MoveTo(f32.Pt(float32(gtx.Dp(1)), float32(gtx.Dp(2))))
+					q.LineTo(f32.Pt(float32(lado-gtx.Dp(1)), float32(lado-gtx.Dp(2))))
+					paint.FillShape(gtx.Ops, cor, clip.Stroke{Path: q.End(), Width: float32(gtx.Dp(1.8))}.Op())
+				}
+				return layout.Dimensions{Size: tam}
+			})
 		})
 	}
 }

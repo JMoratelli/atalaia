@@ -73,6 +73,7 @@ type janelaSessao struct {
 	telaCheia bool
 
 	btnTelaCheia widget.Clickable
+	btnTeclado   widget.Clickable
 	btnReatar    widget.Clickable
 	btnMin       widget.Clickable
 	btnMax       widget.Clickable
@@ -482,8 +483,8 @@ func (j *janelaSessao) desenhar(gtx layout.Context) layout.Dimensions {
 			alvo.Pop()
 			passa.Pop()
 			var extras []layout.Widget
-			if j.est.tecladoSolto.Load() && querTeclado(j.t) {
-				extras = append(extras, chipTecladoSolto(j.th))
+			if querTeclado(j.t) {
+				extras = append(extras, indicadorTeclado(j.est, &j.btnTeclado, false))
 			}
 			extras = append(extras,
 				func(gtx layout.Context) layout.Dimensions {
