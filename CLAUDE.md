@@ -11,6 +11,33 @@
   inexistente (ex.: `PedirTokenAtivacao undefined`), tanto no Linux quanto
   no Windows. Já aconteceu mais de uma vez por esquecimento deste passo
   depois de um `git pull` que trouxe patches novos no fork do Gio.
+- **Arquitetura: processo principal + processos auxiliares** (diretriz
+  de 2026-12-19, pedido dele: "ficamos modulares"). O PRINCIPAL desenha,
+  guarda o estado da interface e fala com o sistema (janelas, teclado,
+  clipboard, cofre, inventário). As SESSÕES rodam em processos
+  AUXILIARES (`internal/telaproc`: o próprio executável com
+  `-tela-worker`, canal TCP em 127.0.0.1 com token), de modo que uma
+  sessão que quebra, trava ou vaza memória leva só o processo dela — o
+  app e as outras sessões continuam.
+
+  - **Obrigatório** para tudo que roda biblioteca em C ou que interpreta
+    dado de servidor por código que não é Go: RDP (FreeRDP) e VNC
+    (libvncclient) já são assim, UM PROCESSO POR SESSÃO, porque é escrita
+    fora dos limites que vira travamento ou execução de código. Protocolo
+    novo desse tipo nasce assim, sem discussão.
+  - **SSH e SFTP ainda rodam no principal** (Go puro, `x/crypto/ssh` e
+    `pkg/sftp`): o que falha ali é pânico de Go, contido por goroutine, e
+    não corrupção de memória. Levá-los para auxiliar é o próximo passo da
+    diretriz, e o formato está em aberto: um processo por sessão (~15-20
+    MiB cada; dez terminais custariam ~200 MiB) ou UM auxiliar
+    compartilhado por todas as sessões SSH/SFTP (isola do principal e das
+    sessões de tela por ~20 MiB no total). Pende da escolha dele.
+  - Destacar uma aba em janela própria NÃO depende disso: a janela é só
+    quem desenha (ver `janelasessao.go`); a sessão, em processo próprio
+    ou não, nem fica sabendo.
+  - Conferir o custo de memória de um protocolo novo e registrá-lo em
+    `custoMiB` (`internal/telaproc/processo.go`): é por ele que a reserva
+    recusa abrir sessão numa máquina sem memória, em vez de derrubá-la.
 - **Arquivos irmãos (mesma lógica em plataformas/protocolos diferentes)
   saem de sincronia com facilidade — checar o irmão sempre que um deles
   for corrigido.** Já encontrado em auditoria (2026-09-19):
