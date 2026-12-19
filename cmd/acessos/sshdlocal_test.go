@@ -31,6 +31,7 @@ import (
 
 	"acessos-go/internal/cofre"
 
+	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -94,6 +95,7 @@ StrictModes no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PubkeyAuthentication yes
+Subsystem sftp internal-sftp
 `, porta, hostKey, autorizadas, filepath.Join(dir, "sshd.pid"))))
 
 	var log bytes.Buffer
@@ -257,5 +259,47 @@ func TestSSHLocalSnippetCifradoNoPromptDeSenha(t *testing.T) {
 		if strings.HasPrefix(l, "senha: ") && strings.Contains(l, segredo) {
 			t.Fatalf("segredo ecoado no prompt: %q", l)
 		}
+	}
+}
+
+// SFTP de ponta a ponta contra o sshd local: grava, lista, lê de volta e
+// renomeia — o básico de que a aba SFTP depende, conferido a cada troca
+// de versão do pkg/sftp ou do x/crypto.
+func TestSSHLocalSFTPIdaEVolta(t *testing.T) {
+	cli := sshdLocal(t)
+	fs, err := sftp.NewClient(cli)
+	if err != nil {
+		t.Fatalf("subsistema sftp: %v", err)
+	}
+	defer fs.Close()
+
+	dir := t.TempDir()
+	conteudo := strings.Repeat("ação 0123456789\n", 4096) // > 64 KiB: vários pacotes
+	f, err := fs.Create(filepath.Join(dir, "ida.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Write([]byte(conteudo)); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if err := fs.Rename(filepath.Join(dir, "ida.txt"), filepath.Join(dir, "volta.txt")); err != nil {
+		t.Fatal(err)
+	}
+	ents, err := fs.ReadDir(dir)
+	if err != nil || len(ents) != 1 || ents[0].Name() != "volta.txt" || ents[0].Size() != int64(len(conteudo)) {
+		t.Fatalf("listagem: %v %v", ents, err)
+	}
+	g, err := fs.Open(filepath.Join(dir, "volta.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lido bytes.Buffer
+	if _, err := g.WriteTo(&lido); err != nil {
+		t.Fatal(err)
+	}
+	g.Close()
+	if lido.String() != conteudo {
+		t.Fatalf("voltou diferente: %d bytes de %d", lido.Len(), len(conteudo))
 	}
 }
